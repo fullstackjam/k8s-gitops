@@ -1,92 +1,58 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Canonical, tool-neutral instructions for coding agents working on `k8s-gitops`.
+See [README.md](README.md) for full architecture and service inventory.
 
-## Build and Deploy Commands
+## Commands
 
-### Full Deployment Pipeline
+Run inside the Nix devShell (`nix develop` or `make tools`) when local tools are missing.
+
 ```bash
-make                    # Runs: bootstrap external smoke-test post-install applications
+# Verification & tests (Go + Terratest + gotestsum)
+make smoke-test                         # Run Smoke tests only
+make test                               # Run full integration test suite
+cd test && make filter=TestSmoke        # Run a single test by regex
+
+# Infrastructure & GitOps operations (live cluster / cloud — confirm before running)
+make                                    # bootstrap -> external -> smoke-test -> post-install -> applications
+make metal                              # Bare-metal PXE, prerequisites, kubespray, cilium
+make bootstrap                          # ansible-playbook kubernetes/bootstrap.yml (ArgoCD)
+make external                           # cd external && make apply (Terraform Cloudflare tunnel/DNS)
+make applications                       # kubectl apply -f applications/
+cd external && make plan                # Preview Cloudflare Terraform changes
+cd metal && make boot|prerequisites|k8s|cilium
 ```
 
-### Individual Components
-```bash
-make metal              # Bare metal provisioning (PXE boot, prerequisites, kubespray, cilium)
-make bootstrap          # Bootstrap ArgoCD on the cluster (ansible-playbook kubernetes/bootstrap.yml)
-make external           # Apply Terraform for Cloudflare tunnel/DNS (cd external && terraform apply)
-make applications       # Deploy standalone ArgoCD applications (kubectl apply -f applications/)
-```
+`KUBECONFIG` is exported by `Makefile` as `$(pwd)/metal/kubeconfig.yaml`.
 
-### Testing
-```bash
-make test               # Run all Go integration tests (gotestsum)
-make smoke-test         # Run smoke tests only (filter=Smoke)
-cd test && make filter=TestSmoke  # Run specific test
-```
+## Repository layout
 
-### Development Environment
-```bash
-make tools              # Launch Nix devShell with all required tools in Docker
-nix develop             # Direct Nix shell (requires Nix with flakes)
-```
+| Path | Ownership |
+| --- | --- |
+| `metal/` | Bare-metal Ansible playbooks (`boot`, `prerequisites`, `kubespray`, `cilium`) and local `kubeconfig.yaml` |
+| `external/` | Terraform modules for Cloudflare Tunnel, DNS, and external access |
+| `kubernetes/system/*` | Core cluster infra (ArgoCD, cert-manager, ingress-nginx, monitoring, rook-ceph, cloudflared) |
+| `kubernetes/platform/*` | Platform services (gitea, grafana, harbor, kanidm, woodpecker, external-secrets) |
+| `kubernetes/apps/*` | User workloads |
+| `applications/` | Standalone ArgoCD `Application` manifests applied separately |
+| `test/` | Go Terratest suites (`smoke_test.go`, `integration_test.go`, `external_test.go`) |
+| `scripts/` | Operational helpers (`secrets-init`, `hacks`, `*-admin-password`, `kanidm-reset-password`) |
 
-### Metal/Bare Metal Commands
-```bash
-cd metal && make boot           # PXE boot nodes
-cd metal && make prerequisites  # Install prerequisites on nodes
-cd metal && make k8s           # Deploy Kubernetes via kubespray
-cd metal && make cilium        # Install Cilium CNI
-```
+ArgoCD's single `ApplicationSet` in `kubernetes/system/argocd/values.yaml` auto-discovers charts under `kubernetes/{system,platform,apps}/*`.
 
-### External/Terraform Commands
-```bash
-cd external && make plan    # Terraform plan
-cd external && make apply   # Terraform apply (Cloudflare resources)
-```
+## Conventions
 
-### Helper Scripts
-```bash
-./scripts/argocd-admin-password    # Get ArgoCD admin password
-./scripts/gitea-admin-password     # Get Gitea admin password
-./scripts/grafana-admin-password   # Get Grafana admin password
-./scripts/kanidm-reset-password    # Reset Kanidm password
-```
+- **Helm wrappers**: Each service directory wraps an upstream chart via `Chart.yaml` and `values.yaml`; put custom manifests in `templates/`. Default namespace matches the directory basename.
+- **Commits**: Conventional Commits enforced by `.commitlintrc.json` — lowercase type (`feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert`), max 100-char header, no trailing period.
+- **Language**: Write docs, comments, and commits in English.
 
-## Architecture Overview
+## Boundaries
 
-### GitOps Deployment Model
-- **ArgoCD** is the central deployment controller, bootstrapped via Ansible (`kubernetes/bootstrap.yml`)
-- A single **ApplicationSet** in `kubernetes/system/argocd/values.yaml` auto-discovers and deploys all charts from:
-  - `kubernetes/system/*` - Core infrastructure (argocd, cert-manager, ingress-nginx, monitoring, rook-ceph, etc.)
-  - `kubernetes/platform/*` - Platform services (gitea, grafana, harbor, kanidm, woodpecker, etc.)
-  - `kubernetes/apps/*` - User applications
-- **Standalone applications** in `applications/` directory are deployed separately with custom configurations
+- **Ask first**: Running any live-infra target (`make`, `make metal`, `make bootstrap`, `make external`, `terraform apply`, `kubectl apply`), running password-reset scripts (`scripts/kanidm-reset-password`), or pushing directly to `master`.
+- **Never**: Commit `metal/kubeconfig.yaml`, `external/terraform.tfvars`, Terraform state, or plaintext passwords printed by `scripts/*-admin-password`; edit git submodules (`kubespray`) directly without updating the submodule workflow.
 
-### Directory Structure Conventions
-- Each service is a Helm chart wrapper in its directory with `Chart.yaml` and `values.yaml`
-- Charts typically wrap upstream Helm charts as dependencies
-- Custom templates go in `templates/` subdirectory when needed
-- Namespace matches the directory basename by default (ArgoCD convention)
+## Verification
 
-### Infrastructure Layers
-1. **Metal Layer** (`metal/`): Ansible playbooks for bare metal provisioning via PXE
-2. **Kubernetes Layer**: Deployed via external kubespray repository (submodule reference)
-3. **External Layer** (`external/`): Terraform modules for Cloudflare tunnel, DNS, and secrets
-4. **Platform Layer** (`kubernetes/`): All Kubernetes workloads managed by ArgoCD
-
-### Key Integrations
-- **Cloudflare Tunnel**: External access via `cloudflared` in `kubernetes/system/cloudflared/`
-- **External DNS**: Automatic DNS record management with Cloudflare
-- **cert-manager**: Let's Encrypt certificates via `letsencrypt-prod` ClusterIssuer
-- **External Secrets Operator**: Secret management in `kubernetes/platform/external-secrets/`
-
-### Kubeconfig Location
-The kubeconfig is at `metal/kubeconfig.yaml` - all Makefiles reference this path.
-
-## Testing Architecture
-
-Tests are in `test/` directory using Go with Terratest:
-- `smoke_test.go` - Verifies main services (argocd, gitea, grafana, kanidm, zot) are accessible
-- `integration_test.go` - Full integration tests
-- `external_test.go` - External access tests
-- Tests use `gotestsum` for better output formatting
+- For Helm/manifest edits, render with `helm template` or inspect `kustomize`/YAML validity locally before proposing apply.
+- For Terraform edits, run `cd external && make plan` (only when authorized and credentials exist).
+- For cluster changes, verify with `make smoke-test` or targeted `cd test && make filter=<TestName>`.
