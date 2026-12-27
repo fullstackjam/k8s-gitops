@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolate-restored-automations
+  namespace: cloudlab-lab
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - uptime-kuma
+          - n8n
+  policyTypes:
+    - Egress
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: restrict-mongodb-clients
+  namespace: cloudlab-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: health-auto-export-mongo
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: health-auto-export
+      ports:
+        - port: 27017
+          protocol: TCP
+  egress: []
