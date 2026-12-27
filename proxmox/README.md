@@ -1,9 +1,11 @@
 # Proxmox lab
 
-This single-node lab uses Ubuntu 24.04, k3s v1.35.12+k3s1, and Flux v2.10.2.
+This three-server lab uses Ubuntu 24.04, k3s v1.35.12+k3s1, and Flux v2.10.2.
 Flux reads the public k8s-gitops repository over HTTPS. Its source is
 `redesign/proxmox` and its reconciliation root is `proxmox/cluster`.
-Gateway API CRDs reconcile first, then Traefik, then the storage smoke app.
+Flux reconciles Gateway API CRDs before Traefik and installs Longhorn before
+the smoke app. See the [three-node operation guide](three-node.md) for the
+private network, embedded etcd, and storage migration.
 See the [deployment handoff](../docs/reference/proxmox-redesign.md) for the
 legacy inventory and acceptance criteria.
 
@@ -92,8 +94,9 @@ flux --kubeconfig "$LAB_KUBECONFIG" get helmreleases -A
 
 ## Outbound connectivity
 
-The first lab guest is VM 100. It has 4 vCPUs, 8 GiB of RAM, a 32 GiB system
-disk, and a separate 200 GiB data disk on local-zfs. k3s requires the
+The lab guests are VMs 100, 101, and 102. Each has 4 vCPUs, a 32 GiB system
+disk, and a separate 200 GiB data disk on local-zfs. VM 100 has 8 GiB of RAM
+and each additional VM has 6 GiB. k3s requires the
 mount and the guest firewall service at startup.
 
 Direct downloads from the guest timed out during setup. The k3s binary and
@@ -102,14 +105,16 @@ from the management workstation. Flux, Traefik, and smoke images were loaded
 into containerd from the workstation.
 
 The current source and Kustomize controllers use an HTTP proxy over an SSH
-reverse forward. The guest's systemd socket listens at `10.42.0.1:17898`
-and forwards to the guest's loopback port 17897. The firewall restricts the
-socket to traffic from the pod bridge. For a replacement guest that needs
+reverse forward. VM 100's systemd socket listens at `172.29.233.11:17898` on the
+private network and forwards to its loopback port 17897. The guest firewall
+blocks connections to it from the DHCP-facing interface. For a replacement guest that needs
 this setup, install the socket and service from [host](host/), with the
 firewall active, then enable the socket.
 
 ```sh
 sudo install -m 0644 k8s-gitops-egress.socket k8s-gitops-egress.service /etc/systemd/system/ &&
+  sudo install -d /etc/systemd/system/k8s-gitops-egress.socket.d &&
+  sudo install -m 0644 cluster/egress-private.conf /etc/systemd/system/k8s-gitops-egress.socket.d/ &&
   sudo systemctl daemon-reload &&
   sudo systemctl enable --now k8s-gitops-egress.socket
 ```
@@ -128,8 +133,8 @@ external artifacts.
 ```sh
 kubectl --kubeconfig "$LAB_KUBECONFIG" -n flux-system set env \
   deployment/source-controller deployment/kustomize-controller \
-  HTTPS_PROXY=http://10.42.0.1:17898 HTTP_PROXY=http://10.42.0.1:17898 \
-  NO_PROXY=localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.cluster.local,.cluster.local.,kubernetes
+  HTTPS_PROXY=http://172.29.233.11:17898 HTTP_PROXY=http://172.29.233.11:17898 \
+  NO_PROXY=localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,172.29.233.0/24,.svc,.cluster.local,.cluster.local.,kubernetes
 ```
 
 Reconciliation needs this connection while the lab uses the workstation
@@ -139,12 +144,14 @@ guest has reliable independent access to GitHub and the chart repository.
 ## Move to another LAN
 
 1. Check the destination router's LAN and routed subnets. The default k3s
-   Pod and Service ranges are `10.42.0.0/16` and `10.43.0.0/16`. Resolve
-   any overlap before connecting the lab.
-2. Shut down the lab guest before moving the Proxmox host. After connecting
+   Pod and Service ranges are `10.42.0.0/16` and `10.43.0.0/16`. The
+   private node range is `172.29.233.0/24`. Resolve any overlap before
+   connecting the lab.
+2. Shut down the lab guests before moving the Proxmox host. After connecting
    the host at the destination, find the PVE lease in the router. Start
-   the guest from PVE, then use `qm guest cmd 100 network-get-interfaces`
-   on the host or find the guest's lease in the router.
+   all three guests from PVE so etcd can regain quorum. Use
+   `qm guest cmd 100 network-get-interfaces` on PVE or find the DHCP leases
+   in the router, substituting the VM ID where needed.
 3. Confirm that the new lease is on `eth0` and that
    `sudo nft list set inet k8s_gitops_lan management_lan` shows the new
    connected prefix. Reopen the SSH API forward using the new guest
