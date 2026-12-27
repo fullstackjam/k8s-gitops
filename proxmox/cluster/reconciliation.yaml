@@ -1,0 +1,48 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-gateway-crds
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 5m
+  path: ./proxmox/components/gateway-crds
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-platform
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-gateway-crds
+  interval: 5m
+  timeout: 5m
+  path: ./proxmox/components/platform
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-smoke
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-platform
+  interval: 5m
+  timeout: 5m
+  path: ./proxmox/components/smoke
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
