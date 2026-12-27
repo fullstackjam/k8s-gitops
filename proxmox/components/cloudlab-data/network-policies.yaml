@@ -9,7 +9,6 @@ spec:
       - key: app
         operator: In
         values:
-          - uptime-kuma
           - n8n
   policyTypes:
     - Egress
