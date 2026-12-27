@@ -79,3 +79,39 @@ spec:
   sourceRef:
     kind: GitRepository
     name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-cloudlab-data
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-cloudlab-apps
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 12m
+  path: ./proxmox/components/cloudlab-data
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-cloudlab-monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-cloudlab-apps
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 20m
+  path: ./proxmox/components/cloudlab-monitoring
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
