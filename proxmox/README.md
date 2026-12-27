@@ -102,8 +102,18 @@ from the management workstation. Flux, Traefik, and smoke images were loaded
 into containerd from the workstation.
 
 The current source and Kustomize controllers use an HTTP proxy over an SSH
-reverse forward. The guest's systemd socket listens only on the pod bridge
-at `10.42.0.1:17898` and forwards to the guest's loopback port 17897.
+reverse forward. The guest's systemd socket listens at `10.42.0.1:17898`
+and forwards to the guest's loopback port 17897. The firewall restricts the
+socket to traffic from the pod bridge. For a replacement guest that needs
+this setup, install the socket and service from [host](host/), with the
+firewall active, then enable the socket.
+
+```sh
+sudo install -m 0644 k8s-gitops-egress.socket k8s-gitops-egress.service /etc/systemd/system/ &&
+  sudo systemctl daemon-reload &&
+  sudo systemctl enable --now k8s-gitops-egress.socket
+```
+
 Set `WORKSTATION_PROXY_PORT` to the local port of an active HTTP proxy,
 then restore the forward after a guest reboot or SSH disconnect.
 
@@ -112,10 +122,19 @@ ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
   -R "127.0.0.1:17897:127.0.0.1:$WORKSTATION_PROXY_PORT" ubuntu@"$LAB_IP"
 ```
 
+With the SSH forward running, configure the Flux controllers that fetch
+external artifacts.
+
+```sh
+kubectl --kubeconfig "$LAB_KUBECONFIG" -n flux-system set env \
+  deployment/source-controller deployment/kustomize-controller \
+  HTTPS_PROXY=http://10.42.0.1:17898 HTTP_PROXY=http://10.42.0.1:17898 \
+  NO_PROXY=localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.cluster.local,.cluster.local.,kubernetes
+```
+
 Reconciliation needs this connection while the lab uses the workstation
-proxy. After changing or reinstalling Flux controllers, preserve their proxy
-settings until the guest has a reliable independent route to GitHub and the
-Traefik chart repository.
+proxy. Preserve the controller settings across Flux reinstallation until the
+guest has reliable independent access to GitHub and the chart repository.
 
 ## Move to another LAN
 
