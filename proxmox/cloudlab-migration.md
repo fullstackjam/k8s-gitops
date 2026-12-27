@@ -1,0 +1,36 @@
+# CloudLab migration
+
+The source configuration is [CloudLab revision 325004f](https://github.com/fullstackjam/cloudlab/tree/325004f6de001a2ca37d306dd840bf5bbf363c17).
+The Proxmox preview uses the existing Traefik Gateway and the separate
+`cloudlab-lab` namespace. Gateway routes use `*.proxmox.home.arpa` on port
+30080. The existing CloudLab Tunnel and production DNS continue to serve the
+source environment.
+
+| Component | Proxmox migration |
+| --- | --- |
+| Homepage and whoami | Port the stateless manifests, then check the lab-only routes. |
+| Uptime Kuma | Restore the SQLite export to a Longhorn volume. Recreate a lab login and assign restored monitors to it. Review monitor egress and notification settings before starting checks. |
+| Health Auto Export and MongoDB | Restore the logical MongoDB archive to Longhorn with lab-only credentials. Validate a read path before enabling phone uploads. |
+| Grafana and Prometheus | Port provisioned dashboards and scrape configuration. Check separately for Grafana content created in the UI and metrics history that need their own export. Leave notification delivery disabled during parallel operation. |
+| n8n | Obtain a consistent copy of its data and the matching encryption key through a protected channel. Restore with workflow executions and outgoing integrations disabled during verification. The current restic backup procedure omits n8n. |
+| Cloudflare Tunnel | Document how to cut over after local acceptance and explicit authorization. |
+
+Set `LAB_IP` to a Proxmox guest's current DHCP address and test the preview:
+
+```sh
+curl -fsS --resolve "whoami.proxmox.home.arpa:30080:$LAB_IP" \
+  http://whoami.proxmox.home.arpa:30080/
+curl -fsS --resolve "home.proxmox.home.arpa:30080:$LAB_IP" \
+  http://home.proxmox.home.arpa:30080/
+```
+
+Choose `storageClassName: longhorn` explicitly on migrated claims. The
+existing k3s local-path provisioner is still needed for the retained smoke
+claim, and k3s can reapply its default-class annotation when a server boots.
+
+For stateful service checks, follow the source
+[backup contents and recovery guide](https://github.com/fullstackjam/cloudlab/blob/325004f6de001a2ca37d306dd840bf5bbf363c17/docs/backups.md)
+and adapt volume access to the existing Longhorn cluster. Record the selected
+snapshot, application-level read checks, and any data that needs a separate
+export. The source recovery automation targets a new single-node host and
+uses local-path volumes.

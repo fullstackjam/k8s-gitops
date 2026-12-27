@@ -38,7 +38,8 @@ kubeconform -strict -summary -kubernetes-version 1.35.0 \
 
 test "$(yq -e 'select(.kind == "Service" and .spec.type == "NodePort") | .spec.ports[] | .nodePort' "$work/traefik.yaml")" = 30080
 test "$(yq -e 'select(.kind == "Gateway") | .metadata.name' "$work/traefik.yaml")" = lab
-test "$(yq -e 'select(.kind == "HTTPRoute") | .spec.parentRefs[0].name' "$work/cluster.yaml")" = lab
+test "$(yq -e 'select(.kind == "HTTPRoute" and .metadata.name == "smoke") | .spec.parentRefs[0].name' "$work/cluster.yaml")" = lab
+yq -e 'select(.kind == "Gateway") | .spec.listeners[] | select(.name == "web") | .allowedRoutes.namespaces.selector.matchExpressions[].values | contains(["proxmox-lab", "cloudlab-lab"])' "$work/traefik.yaml" > /dev/null
 test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke") | .spec.storageClassName' "$work/cluster.yaml")" = local-path
 
 test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke-longhorn") | .spec.storageClassName' "$work/cluster.yaml")" = longhorn
