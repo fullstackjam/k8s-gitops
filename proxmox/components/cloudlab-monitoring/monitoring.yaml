@@ -211,6 +211,8 @@ spec:
       grafana.ini:
         server:
           root_url: https://grafana.fullstackjam.com/
+      deploymentStrategy:
+        type: Recreate
     prometheus:
       prometheusSpec:
         retention: 7d
