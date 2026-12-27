@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the lab firewall from the connected IPv4 subnet
+Requires=k8s-gitops-lan.service
+After=k8s-gitops-lan.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/k8s-gitops-refresh-lan

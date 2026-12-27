@@ -23,33 +23,55 @@ and a free VM ID. Full-clone template 9000 with 4 vCPUs and 8 GiB RAM. Add a
 dedicated virtual disk on local-zfs, sized according to available capacity and
 the selected workloads. Configure your SSH public key before first boot.
 Use a DHCP reservation for the new guest if a stable address is needed.
+Install `qemu-guest-agent` in the guest and enable the QEMU Guest Agent
+option in Proxmox before the next cold start to query the guest's lease
+from the host.
 
 On the guest, verify the disk with `lsblk -o NAME,PATH,SIZE,TYPE,SERIAL,FSTYPE,MOUNTPOINTS`.
 Match the new disk to the Proxmox attachment and confirm it is empty before
 formatting it as ext4. Mount it at `/data` via its filesystem UUID in
 `/etc/fstab`. Run `sudo findmnt --verify`, reboot, and confirm the mounted
 UUID with `findmnt --mountpoint /data -o TARGET,SOURCE,FSTYPE,UUID`.
-Limit inbound SSH, Kubernetes API and TCP 30080 to the management LAN
-using the guest's network firewall rules. Leave public forwarding disabled.
+The guest uses DHCP on the bridged interface, `eth0`. Install the
+firewall files below before starting k3s. The firewall admits SSH and
+TCP 30080 from the current connected IPv4 prefix and refreshes that
+prefix after a lease change. Access to the Kubernetes API uses SSH
+forwarding. Leave public forwarding disabled.
 
 ## Install k3s
 
-Copy the files in [host](host/) to the guest. With `/data` mounted, run
-the following from their directory on the guest.
+Copy the files in [host](host/) to the guest. Run the following from
+their directory on the guest to enable the firewall.
+
+```sh
+sudo nft -c -f lan.nft &&
+  sudo install -m 0644 lan.nft /etc/k8s-gitops-lan.nft &&
+  sudo install -m 0755 refresh-lan.sh /usr/local/sbin/k8s-gitops-refresh-lan &&
+  sudo install -m 0644 k8s-gitops-lan.service k8s-gitops-lan-refresh.service \
+    k8s-gitops-lan-refresh.timer /etc/systemd/system/ &&
+  sudo systemctl daemon-reload &&
+  sudo systemctl enable --now k8s-gitops-lan.service k8s-gitops-lan-refresh.timer
+```
+
+With `/data` mounted, install k3s from the same directory.
 
 ```sh
 mountpoint -q /data &&
   sudo install -d /etc/rancher/k3s /etc/systemd/system/k3s.service.d /data/k3s/storage &&
   sudo install -m 0600 k3s.yaml /etc/rancher/k3s/config.yaml &&
-  sudo install -m 0644 data-mount.conf /etc/systemd/system/k3s.service.d/data-mount.conf &&
+  sudo install -m 0644 data-mount.conf lan-dependency.conf /etc/systemd/system/k3s.service.d/ &&
   curl -fsSL https://get.k3s.io -o /tmp/install-proxmox-k3s.sh &&
   sudo env INSTALL_K3S_VERSION=v1.35.12+k3s1 sh /tmp/install-proxmox-k3s.sh server
 ```
 
 Store a mode-0600 copy of the guest's `/etc/rancher/k3s/k3s.yaml` outside
-Git. Its default endpoint is `https://127.0.0.1:6443`. Forward that port
-with `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:6443:127.0.0.1:6443
-ubuntu@"$LAB_IP"` from the management machine.
+Git. On the management workstation, set the kubeconfig's server to
+`https://127.0.0.1:16443` and forward that port to the guest.
+
+```sh
+ssh -NT -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:16443:127.0.0.1:6443 ubuntu@"$LAB_IP"
+```
 
 ## Start Flux
 
@@ -67,6 +89,50 @@ flux --kubeconfig "$LAB_KUBECONFIG" get sources git
 flux --kubeconfig "$LAB_KUBECONFIG" get kustomizations
 flux --kubeconfig "$LAB_KUBECONFIG" get helmreleases -A
 ```
+
+## Outbound connectivity
+
+The first lab guest is VM 100. It has 4 vCPUs, 8 GiB of RAM, a 32 GiB system
+disk, and a separate 200 GiB data disk on local-zfs. k3s requires the
+mount and the guest firewall service at startup.
+
+Direct downloads from the guest timed out during setup. The k3s binary and
+airgap image bundle were verified against the release checksums and transferred
+from the management workstation. Flux, Traefik, and smoke images were loaded
+into containerd from the workstation.
+
+The current source and Kustomize controllers use an HTTP proxy over an SSH
+reverse forward. The guest's systemd socket listens only on the pod bridge
+at `10.42.0.1:17898` and forwards to the guest's loopback port 17897.
+Set `WORKSTATION_PROXY_PORT` to the local port of an active HTTP proxy,
+then restore the forward after a guest reboot or SSH disconnect.
+
+```sh
+ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 \
+  -R "127.0.0.1:17897:127.0.0.1:$WORKSTATION_PROXY_PORT" ubuntu@"$LAB_IP"
+```
+
+Reconciliation needs this connection while the lab uses the workstation
+proxy. After changing or reinstalling Flux controllers, preserve their proxy
+settings until the guest has a reliable independent route to GitHub and the
+Traefik chart repository.
+
+## Move to another LAN
+
+1. Check the destination router's LAN and routed subnets. The default k3s
+   Pod and Service ranges are `10.42.0.0/16` and `10.43.0.0/16`. Resolve
+   any overlap before connecting the lab.
+2. Shut down the lab guest before moving the Proxmox host. After connecting
+   the host at the destination, find the PVE lease in the router. Start
+   the guest from PVE, then use `qm guest cmd 100 network-get-interfaces`
+   on the host or find the guest's lease in the router.
+3. Confirm that the new lease is on `eth0` and that
+   `sudo nft list set inet k8s_gitops_lan management_lan` shows the new
+   connected prefix. Reopen the SSH API forward using the new guest
+   address. The kubeconfig keeps its loopback endpoint.
+4. Restore proxy access if the destination does not provide suitable
+   outbound access. Verify the Git revision, node readiness and smoke
+   route using the new guest lease.
 
 ## Accept the initial lab
 
