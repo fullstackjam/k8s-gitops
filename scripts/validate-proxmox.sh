@@ -42,6 +42,7 @@ test "$(yq -e 'select(.kind == "HTTPRoute") | .spec.parentRefs[0].name' "$work/c
 test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke") | .spec.storageClassName' "$work/cluster.yaml")" = local-path
 
 test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke-longhorn") | .spec.storageClassName' "$work/cluster.yaml")" = longhorn
+test "$(yq -e 'select(.kind == "Deployment" and .metadata.name == "smoke") | .spec.template.spec.volumes[] | select(.name == "data") | .persistentVolumeClaim.claimName' "$work/cluster.yaml")" = smoke-longhorn
 storageclass=$(yq -e 'select(.kind == "ConfigMap" and .metadata.name == "longhorn-storageclass") | .data["storageclass.yaml"]' "$work/longhorn.yaml")
 test "$(yq -e '.parameters.numberOfReplicas' <<< "$storageclass")" = 1
 settings=$(yq -e 'select(.kind == "ConfigMap" and .metadata.name == "longhorn-default-setting") | .data["default-setting.yaml"]' "$work/longhorn.yaml")
