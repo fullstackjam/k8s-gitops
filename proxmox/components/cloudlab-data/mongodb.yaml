@@ -80,6 +80,8 @@ spec:
         - name: init
           configMap:
             name: health-auto-export-mongo-init
+      nodeSelector:
+        lab.k8s-gitops/avx: "true"
   volumeClaimTemplates:
     - metadata:
         name: data

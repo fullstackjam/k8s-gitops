@@ -28,6 +28,10 @@ Choose `storageClassName: longhorn` explicitly on migrated claims. The
 existing k3s local-path provisioner is still needed for the retained smoke
 claim, and k3s can reapply its default-class annotation when a server boots.
 
+MongoDB 8 requires AVX. VM 101 uses the Proxmox `x86-64-v3` CPU
+model and supplies the `lab.k8s-gitops/avx=true` node label. Verify AVX
+inside a guest before adding that label to another node.
+
 For stateful service checks, follow the source
 [backup contents and recovery guide](https://github.com/fullstackjam/cloudlab/blob/325004f6de001a2ca37d306dd840bf5bbf363c17/docs/backups.md)
 and adapt volume access to the existing Longhorn cluster. Record the selected
