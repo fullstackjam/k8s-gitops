@@ -3,3 +3,4 @@ kind: Kustomization
 namespace: proxmox-lab
 resources:
   - smoke.yaml
+  - longhorn-pvc.yaml
