@@ -38,3 +38,17 @@ and adapt volume access to the existing Longhorn cluster. Record the selected
 snapshot, application-level read checks, and any data that needs a separate
 export. The source recovery automation targets a new single-node host and
 uses local-path volumes.
+
+## COS restore
+
+The isolated lab recovery uses snapshot `19ad582a`, taken on 2026-12-27 at
+11:20 UTC+08:00. The two files listed in the snapshot were verified against
+their recorded sizes. Kuma's SQLite integrity check passed and the lab copy
+contains five paused monitors and 4,556 heartbeat records. MongoDB restored
+43 collections, 124,130 documents, and 85 indexes into its Longhorn volume.
+
+Kuma and Health Auto Export are reachable through authenticated local
+port-forwards. The restored Kuma account is lab-specific. n8n remains at
+zero replicas because this COS snapshot has no n8n export. Prometheus
+starts a new time series history, and Grafana uses the dashboards
+provisioned from configuration.
