@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudlab-tunnel-origin
+  namespace: proxmox-lab
+spec:
+  selector:
+    app.kubernetes.io/instance: traefik-proxmox-lab
+    app.kubernetes.io/name: traefik
+  ports:
+    - name: http
+      port: 80
+      targetPort: tunnel
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik
+  namespace: infra
+spec:
+  type: ExternalName
+  externalName: cloudlab-tunnel-origin.proxmox-lab.svc.cluster.local
+  ports:
+    - name: http
+      port: 80

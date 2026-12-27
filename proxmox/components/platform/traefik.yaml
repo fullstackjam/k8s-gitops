@@ -47,12 +47,24 @@ spec:
                   values:
                     - proxmox-lab
                     - cloudlab-lab
+        tunnel:
+          port: 8001
+          protocol: HTTP
+          namespacePolicy:
+            from: Selector
+            selector:
+              matchLabels:
+                kubernetes.io/metadata.name: cloudlab-lab
     service:
       spec:
         type: NodePort
     ports:
       web:
         nodePort: 30080
+      tunnel:
+        port: 8001
+        expose:
+          default: false
       websecure:
         expose:
           default: false

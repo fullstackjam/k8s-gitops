@@ -1,0 +1,89 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cloudlab-public-home
+  namespace: cloudlab-lab
+spec:
+  hostnames:
+    - home.fullstackjam.com
+  parentRefs:
+    - name: lab
+      namespace: proxmox-lab
+      sectionName: tunnel
+  rules:
+  - backendRefs:
+      - name: homepage
+        port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cloudlab-public-whoami
+  namespace: cloudlab-lab
+spec:
+  hostnames:
+    - whoami.fullstackjam.com
+  parentRefs:
+    - name: lab
+      namespace: proxmox-lab
+      sectionName: tunnel
+  rules:
+  - backendRefs:
+      - name: whoami
+        port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cloudlab-public-status
+  namespace: cloudlab-lab
+spec:
+  hostnames:
+    - status.fullstackjam.com
+  parentRefs:
+    - name: lab
+      namespace: proxmox-lab
+      sectionName: tunnel
+  rules:
+  - backendRefs:
+      - name: uptime-kuma
+        port: 3001
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cloudlab-public-grafana
+  namespace: cloudlab-lab
+spec:
+  hostnames:
+    - grafana.fullstackjam.com
+  parentRefs:
+    - name: lab
+      namespace: proxmox-lab
+      sectionName: tunnel
+  rules:
+  - backendRefs:
+      - name: monitoring-grafana
+        port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cloudlab-public-health-ingest
+  namespace: cloudlab-lab
+spec:
+  hostnames:
+    - health-ingest.fullstackjam.com
+  parentRefs:
+    - name: lab
+      namespace: proxmox-lab
+      sectionName: tunnel
+  rules:
+  - matches:
+      - method: POST
+        path:
+          type: Exact
+          value: /api/data
+    backendRefs:
+      - name: health-auto-export
+        port: 3001
