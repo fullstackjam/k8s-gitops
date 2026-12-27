@@ -56,7 +56,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: smoke
+            claimName: smoke-longhorn
 ---
 apiVersion: v1
 kind: Service
