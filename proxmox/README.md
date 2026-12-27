@@ -94,10 +94,9 @@ flux --kubeconfig "$LAB_KUBECONFIG" get helmreleases -A
 
 ## Outbound connectivity
 
-The lab guests are VMs 100, 101, and 102. Each has 4 vCPUs, a 32 GiB system
-disk, and a separate 200 GiB data disk on local-zfs. VM 100 has 8 GiB of RAM
-and each additional VM has 6 GiB. k3s requires the
-mount and the guest firewall service at startup.
+The lab guests are VMs 100, 101, and 102. Each has 4 vCPUs, 8 GiB of RAM,
+a 32 GiB system disk, and a separate 200 GiB data disk on local-zfs.
+k3s requires the mount and the guest firewall service at startup.
 
 Direct downloads from the guest timed out during setup. The k3s binary and
 airgap image bundle were verified against the release checksums and transferred
