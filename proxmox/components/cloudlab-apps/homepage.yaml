@@ -33,7 +33,7 @@ spec:
           periodSeconds: 10
         env:
         - name: HOMEPAGE_ALLOWED_HOSTS
-          value: home.proxmox.home.arpa:30080
+          value: home.proxmox.home.arpa:30080,home.fullstackjam.com
         volumeMounts:
         - name: config
           mountPath: /app/config/settings.yaml
@@ -79,9 +79,13 @@ data:
   settings.yaml: |
     title: Proxmox CloudLab
   services.yaml: |
-    - Services:
+    - CloudLab:
+        - Status:
+            href: https://status.fullstackjam.com
+        - Grafana:
+            href: https://grafana.fullstackjam.com
         - Whoami:
-            href: http://whoami.proxmox.home.arpa:30080
+            href: https://whoami.fullstackjam.com
   widgets.yaml: |
     []
   bookmarks.yaml: |
