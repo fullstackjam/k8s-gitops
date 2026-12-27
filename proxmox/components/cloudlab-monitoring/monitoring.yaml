@@ -230,5 +230,38 @@ spec:
                 requests:
                   storage: 12Gi
     alertmanager:
-      enabled: false
+      enabled: true
+      alertmanagerSpec:
+        image:
+          registry: quay.io
+          repository: prometheus/alertmanager
+          tag: v0.35.0
+        useExistingSecret: true
+        configSecret: cloudlab-alertmanager
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: longhorn
+              accessModes:
+                - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 1Gi
   timeout: 15m
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: monitoring.coreos.com
+              version: v1
+              kind: Alertmanager
+            # Let the operator copy the native configuration without parsing it.
+            patch: |
+              - op: remove
+                path: /spec/alertmanagerConfigSelector
