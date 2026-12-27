@@ -3,8 +3,8 @@
 The source configuration is [CloudLab revision 325004f](https://github.com/fullstackjam/cloudlab/tree/325004f6de001a2ca37d306dd840bf5bbf363c17).
 The Proxmox preview uses the existing Traefik Gateway and the separate
 `cloudlab-lab` namespace. Gateway routes use `*.proxmox.home.arpa` on port
-30080. The existing CloudLab Tunnel and production DNS continue to serve the
-source environment.
+30080. The existing CloudLab Tunnel serves the public hostnames through the
+Proxmox connector after cutover. Preview routes remain available on port 30080.
 
 | Component | Proxmox migration |
 | --- | --- |
@@ -13,7 +13,7 @@ source environment.
 | Health Auto Export and MongoDB | Restore the logical MongoDB archive to Longhorn with lab-only credentials. Validate a read path before enabling phone uploads. |
 | Grafana and Prometheus | Port provisioned dashboards and scrape configuration. Check separately for Grafana content created in the UI and metrics history that need their own export. Leave notification delivery disabled during parallel operation. |
 | n8n | Obtain a consistent copy of its data and the matching encryption key through a protected channel. Restore with workflow executions and outgoing integrations disabled during verification. The current restic backup procedure omits n8n. |
-| Cloudflare Tunnel | Document how to cut over after local acceptance and explicit authorization. |
+| Cloudflare Tunnel | Reuse the existing remotely managed tunnel with the Proxmox connector and preserve the public hostnames. |
 
 Set `LAB_IP` to a Proxmox guest's current DHCP address and test the preview:
 
@@ -52,3 +52,17 @@ port-forwards. The restored Kuma account is lab-specific. n8n remains at
 zero replicas because this COS snapshot has no n8n export. Prometheus
 starts a new time series history, and Grafana uses the dashboards
 provisioned from configuration.
+
+## Public cutover
+
+The source writers were stopped before snapshot `9f6e0ca6` was made. The
+Proxmox restore contains 124,716 MongoDB documents and 7,148 Kuma heartbeat
+records. The Health Auto Export read API matched the restored count of
+8,511 step-count records. The existing Cloudflare Tunnel now reaches the
+Proxmox-only origin listener. An authenticated empty health upload and the
+public whoami pod identity verified the handover.
+
+n8n is intentionally offline. The source data remains on the original cloud
+server. The target backup timer uses the existing COS repository and
+retention schedule. The first successful Proxmox backup was `6cc0053b`, and
+its repository check passed.
