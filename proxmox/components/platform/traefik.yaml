@@ -36,6 +36,17 @@ spec:
         enabled: true
     gateway:
       name: lab
+      listeners:
+        web:
+          namespacePolicy:
+            from: Selector
+            selector:
+              matchExpressions:
+                - key: kubernetes.io/metadata.name
+                  operator: In
+                  values:
+                    - proxmox-lab
+                    - cloudlab-lab
     service:
       spec:
         type: NodePort
