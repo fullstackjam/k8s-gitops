@@ -62,7 +62,8 @@ records. The Health Auto Export read API matched the restored count of
 Proxmox-only origin listener. An authenticated empty health upload and the
 public whoami pod identity verified the handover.
 
-n8n is intentionally offline. The source data remains on the original cloud
-server. The target backup timer uses the existing COS repository and
-retention schedule. The first successful Proxmox backup was `6cc0053b`, and
-its repository check passed.
+n8n is intentionally offline. Its data remains on the original cloud server.
+After the source guest shut down and SSH stopped responding, the public
+checks passed again. The target backup timer uses the existing COS
+repository and retention schedule. The first successful Proxmox backup was
+`6cc0053b`, and its repository check passed.
