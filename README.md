@@ -25,6 +25,7 @@ default-branch configuration for review.
 - [Three-node k3s and Longhorn guide](proxmox/three-node.md)
 - [Secrets and backups](proxmox/operations.md)
 - [CloudLab recovery and public cutover record](proxmox/cloudlab-migration.md)
+- [Application inventory and retention decisions](proxmox/application-inventory.md)
 
 CloudLab includes Homepage, whoami, Uptime Kuma, Health Auto Export with
 MongoDB, and Grafana, Prometheus, and Alertmanager. n8n is defined with zero
