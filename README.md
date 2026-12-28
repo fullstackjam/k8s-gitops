@@ -19,6 +19,12 @@ The deployed Flux source tracks `redesign/proxmox`. Its bootstrap objects,
 reconciliation path, and workload identities also appear in this repository's
 default-branch configuration for review.
 
+## Rebuild CloudLab
+
+Use the [fresh PVE rebuild guide](proxmox/rebuild/README.md) to prepare a
+recovery seed and bring up the host, VMs, cluster, and applications with
+one command after installing Proxmox VE.
+
 ## Operate CloudLab
 
 - [PVE host inventory and VM autostart](proxmox/pve/README.md)

@@ -19,6 +19,11 @@ requires Flux, kubectl, Helm, Mike Farah's yq, and kubeconform. It renders
 the Flux tree and Traefik chart and checks the built-in Kubernetes resource
 schemas and the route, NodePort, and storage wiring.
 
+## Rebuild on fresh PVE
+
+Use the [one-command rebuild](rebuild/README.md) for a new host. The individual
+procedures below also cover manual inspection and repairs.
+
 ## Prepare a guest
 
 Find the current management address in the router's DHCP leases. On the PVE
@@ -106,7 +111,7 @@ airgap image bundle were verified against the release checksums and transferred
 from the management workstation. Flux, Traefik, and smoke images were loaded
 into containerd from the workstation.
 
-The current source and Kustomize controllers use an HTTP proxy over an SSH
+The original `redesign/proxmox` deployment uses an HTTP proxy over an SSH
 reverse forward. VM 100's systemd socket listens at `172.29.233.11:17898` on the
 private network and forwards to its loopback port 17897. The guest firewall
 blocks connections to it from the DHCP-facing interface. For a replacement guest that needs
@@ -139,9 +144,8 @@ kubectl --kubeconfig "$LAB_KUBECONFIG" -n flux-system set env \
   NO_PROXY=localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,172.29.233.0/24,.svc,.cluster.local,.cluster.local.,kubernetes
 ```
 
-Reconciliation needs this connection while the lab uses the workstation
-proxy. Preserve the controller settings across Flux reinstallation until the
-guest has reliable independent access to GitHub and the chart repository.
+Reconciliation needs this connection while the older deployment uses the
+workstation proxy. A fresh rebuild uses the site's direct outbound access.
 
 ## Move to another LAN
 

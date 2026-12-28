@@ -167,11 +167,6 @@ spec:
               memory: 128Mi
             limits:
               memory: 768Mi
-          env:
-            - name: NODE_USE_ENV_PROXY
-              value: "1"
-            - name: HTTPS_PROXY
-              value: http://172.29.233.11:17898
       containers:
         - name: server
           image: node:22-bookworm-slim@sha256:47725aca53d3295ec2d3be8f62726599b3033cc262edc2c7e429909b3ac599fc

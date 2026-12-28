@@ -1,0 +1,121 @@
+# Sourced by up.sh after all three k3s servers are Ready.
+components=$root/proxmox/components
+kube apply -f - < "$state/artifacts/install.yaml"
+for controller in source-controller kustomize-controller helm-controller; do
+    kube -n flux-system rollout status "deployment/$controller" --timeout=300s
+done
+
+kube apply -f - < "$components/cloudlab-apps/namespace.yaml"
+apply_secrets() {
+    python3 "$rebuild/recovery.py" secrets "$seed" "$@" |
+        kube apply --server-side --field-manager=cloudlab-rebuild -f - >/dev/null 2>&1 ||
+        die "Failed to provision the recovery Secrets."
+}
+apply_secrets
+restored=$(kube -n cloudlab-lab get configmap cos-recovery --ignore-not-found -o 'jsonpath={.data.snapshot}')
+if [ -n "$restored" ]; then
+    [ "$restored" = "$backup_id" ] || die "The cluster already restored a different COS snapshot."
+else
+    tunnel_secret=$(kube -n infra get secret cloudflared --ignore-not-found -o name)
+    [ -z "$tunnel_secret" ] ||
+        die "The Tunnel is already configured. Refusing to restore application data over it."
+    [ -z "$(kube -n flux-system get kustomization proxmox-lab --ignore-not-found -o name)" ] ||
+        die "The cluster already has an active Flux root. Use the live recovery runbook."
+    kube apply -f - < "$components/storage/longhorn.yaml"
+    kube -n longhorn-system wait --for=condition=Ready helmrelease/longhorn --timeout=900s
+    kube apply -f - < "$components/cloudlab-data/mongodb.yaml"
+    kube -n cloudlab-lab rollout status statefulset/health-auto-export-mongo --timeout=420s
+    # The password is expanded inside the MongoDB container.
+    # shellcheck disable=SC2016
+    kube -n cloudlab-lab exec -i health-auto-export-mongo-0 -c mongo -- bash -ec '
+        mongorestore --host 127.0.0.1 --username health-auto-export --authenticationDatabase admin \
+          --config=<(printf "password: %s\n" "$MONGO_APP_PASSWORD") \
+          --archive --gzip --drop --stopOnError --quiet --nsInclude="health-auto-export.*"
+    ' < "$state/restore/health-auto-export.archive.gz"
+    kube -n cloudlab-lab exec health-auto-export-mongo-0 -c mongo -- mongosh --quiet --eval '
+        if (!db.getSiblingDB("admin").auth("health-auto-export", process.env.MONGO_APP_PASSWORD)) quit(1);
+        const collections = db.getSiblingDB("health-auto-export").getCollectionNames();
+        if (!collections.length) quit(1);
+        print("Verified MongoDB restore: " + collections.length + " collections");
+    '
+
+    awk 'BEGIN {RS="\n---\n"; ORS="\n"} /^apiVersion: v1\nkind: PersistentVolumeClaim\n/ {print}' \
+        "$components/cloudlab-data/uptime-kuma.yaml" | kube apply -f -
+    kube apply -f - <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rebuild-kuma-volume
+  namespace: cloudlab-lab
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  containers:
+    - name: restore
+      image: node:22-bookworm-slim@sha256:47725aca53d3295ec2d3be8f62726599b3033cc262edc2c7e429909b3ac599fc
+      command: ["sleep", "3600"]
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: uptime-kuma
+YAML
+    kube -n cloudlab-lab wait --for=condition=Ready pod/rebuild-kuma-volume --timeout=420s
+    kube -n cloudlab-lab exec -i rebuild-kuma-volume -- sh -ec '
+        umask 077
+        cat > /data/kuma.db.incoming
+        node --no-warnings -e '\''
+          const db=new (require("node:sqlite").DatabaseSync)("/data/kuma.db.incoming",{readOnly:true});
+          if(db.prepare("PRAGMA quick_check").get().quick_check!=="ok") process.exit(1);
+        '\''
+        mv /data/kuma.db.incoming /data/kuma.db
+    ' < "$state/restore/kuma.db"
+    kube -n cloudlab-lab delete pod rebuild-kuma-volume --wait --timeout=180s
+    kube -n cloudlab-lab create configmap cos-recovery --from-literal="snapshot=$backup_id"
+fi
+
+# The source stays pinned to the revision checked out for this run until LAN acceptance.
+jq -n --arg branch "$branch" --arg revision "$revision" --arg url "$repository" '{
+    apiVersion:"source.toolkit.fluxcd.io/v1",kind:"GitRepository",
+    metadata:{name:"proxmox-lab",namespace:"flux-system"},
+    spec:{interval:"1m0s",url:$url,ref:{branch:$branch,commit:$revision}}
+}' | kube apply --server-side --field-manager=cloudlab-rebuild -f -
+kube apply -f - < "$root/proxmox/sync/cluster.yaml"
+for component in proxmox-lab proxmox-smoke proxmox-cloudlab-data proxmox-cloudlab-monitoring; do
+    kube -n flux-system wait --for=create "kustomization/$component" --timeout=300s
+    kube -n flux-system wait --for=condition=Ready "kustomization/$component" --timeout=1200s
+done
+curl -fsS --retry 3 --max-time 10 "http://$(guest_ip 100):30080/id"
+kube -n cloudlab-lab exec deploy/health-auto-export -c server -- node -e '
+fetch("http://127.0.0.1:3001/api/metrics/step_count", {
+  headers:{"api-key":process.env.READ_TOKEN}, signal:AbortSignal.timeout(7000)
+}).then(res=>{
+  if(!res.ok) throw Error("Health read returned HTTP " + res.status);
+  return res.body.cancel();
+}).catch(error=>{ console.error(error.message); process.exitCode=1; });'
+printf '\nLAN storage and Flux workload checks passed.\n'
+
+if [ "$activate" -eq 1 ]; then
+    # Flag confirms that the previous connector and writers are stopped.
+    kube -n flux-system wait --for=create kustomization/proxmox-cloudlab-public --timeout=300s
+    kube create namespace infra --dry-run=client -o yaml | kube apply -f -
+    apply_secrets --tunnel
+    kube -n flux-system wait --for=condition=Ready kustomization/proxmox-cloudlab-public --timeout=600s
+    candidate=$(kube -n cloudlab-lab get pods -l app=whoami -o jsonpath='{.items[0].metadata.name}')
+    verify_origin() {
+        curl -fsS --max-time 10 https://whoami.fullstackjam.com/ | grep -Fx "Hostname: $candidate"
+    }
+    poll 12 verify_origin
+    guest 100 sudo install -d -m 0700 /etc/cloudlab /opt/cloudlab-backup
+    guest 100 sudo sh -ec 'umask 077; cat > /etc/cloudlab/backup.env' < "$seed/backup.env"
+    tar -cf - -C "$root/proxmox" backup | guest 100 sudo tar -xf - -C /opt/cloudlab-backup --strip-components=1
+    guest 100 sudo install -m 0644 /opt/cloudlab-backup/cloudlab-backup.service \
+        /opt/cloudlab-backup/cloudlab-backup.timer /etc/systemd/system/
+    guest 100 sudo systemctl daemon-reload
+    guest 100 sudo systemctl enable --now cloudlab-backup.timer
+    printf 'Public Proxmox origin verified and the COS backup timer enabled.\n'
+fi
+
+kube -n flux-system patch gitrepository proxmox-lab --type=merge -p '{"spec":{"ref":{"commit":null}}}'

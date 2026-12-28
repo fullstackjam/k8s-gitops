@@ -180,11 +180,6 @@ spec:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
-          env:
-            - name: NODE_USE_ENV_PROXY
-              value: "1"
-            - name: HTTPS_PROXY
-              value: http://172.29.233.11:17898
       dashboardProviders:
         healthyapps.yaml:
           apiVersion: 1
@@ -205,9 +200,6 @@ spec:
       sidecar:
         datasources:
           resource: both
-      env:
-        HTTPS_PROXY: http://172.29.233.11:17898
-        NO_PROXY: localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,172.29.233.0/24,.svc,.cluster.local,.cluster.local.
       grafana.ini:
         server:
           root_url: https://grafana.fullstackjam.com/
