@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: speedtest
+  namespace: cloudlab-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: speedtest
+  template:
+    metadata:
+      labels:
+        app: speedtest
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: speedtest
+          image: openspeedtest/latest:latest@sha256:ba63bc8396e5ea334b58b96d925cd173957649935abb88efc9d8ada112cc45f8
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {memory: 192Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: speedtest
+  namespace: cloudlab-lab
+spec:
+  selector:
+    app: speedtest
+  ports:
+    - port: 3000
+      targetPort: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: speedtest
+  namespace: cloudlab-lab
+spec:
+  hostnames: [speedtest.lab.fullstackjam.com]
+  parentRefs:
+    - name: lab-secure
+      namespace: proxmox-lab
+      sectionName: websecure
+  rules:
+    - backendRefs:
+        - name: speedtest
+          port: 3000

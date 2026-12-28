@@ -23,14 +23,19 @@ Longhorn, Traefik, Cloudflare Tunnel, and Flux are platform dependencies.
 | whoami | Keep it while checking the Tunnel and the R28S migration. After another public origin check is verified, retire the public whoami route. The LAN endpoint remains available for temporary request tracing. |
 | n8n | Start clean on a dedicated Longhorn claim. Use [private setup](operations.md#private-n8n-setup). Do not import legacy workflows or credentials. |
 
-## Platform work planned separately
+## Selected platform and LAN services
 
-- Keep Traefik and single-replica Longhorn. Omit ingress-nginx and Rook Ceph.
-- Keep Terraform for Cloudflare infrastructure. Add cert-manager, external-dns
-  and ntfy. Assign each DNS record to exactly one controller.
-- Bring back Dex. Redesign shared secrets around explicit per-consumer
-  access instead of distributing a global bundle.
-- Use Loki for logs. Exclude Elastic Stack and ECK.
+These declarations are for the replacement deployment. For port assignments
+and operator steps see the [runbook](../ansible/README.md).
+
+| Group | Workloads |
+| --- | --- |
+| Controllers | cert-manager handles DNS-01, external-dns publishes labeled services, External Secrets projects OIDC keys. |
+| Maintenance | Kured has a Sunday window. Descheduler checks for duplicate stateless replicas in cloudlab-lab. |
+| Identity | Kanidm and Dex with a Grafana OIDC client. No global secret bundle. |
+| Logs | Single-binary Loki on 10 GiB Longhorn storage with 72-hour retention. Alloy collects local container logs on each node. |
+| Tools | Excalidraw, OpenSpeedTest and authenticated ntfy with an Alertmanager webhook. |
+| Replacement | Traefik replaces ingress-nginx. Longhorn replaces Rook Ceph. Elastic Stack and ECK are excluded. |
 
 ## Outside the deployment
 

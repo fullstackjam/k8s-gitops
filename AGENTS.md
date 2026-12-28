@@ -7,6 +7,8 @@ the architecture, service inventory, and operating guides.
 
 | Path | Purpose |
 | --- | --- |
+| `ansible/` | Workstation orchestration and VM checks |
+| `external/` | Terraform Cloudflare resources and COS backend |
 | `proxmox/sync/` | Cluster Flux bootstrap objects |
 | `proxmox/cluster/` | Root Flux Kustomization and the component dependency graph |
 | `proxmox/components/` | Platform and application manifests |
@@ -19,8 +21,9 @@ the architecture, service inventory, and operating guides.
 
 ## Verify changes
 
+- Use `make validate` for local tests and `make preview` for a host-free Ansible preview.
 - Run `./scripts/validate-proxmox.sh` from the repository root. It requires Flux,
-  kubectl, Helm, Mike Farah's yq, and kubeconform.
+  kubectl, Helm, Mike Farah's yq, kubeconform, PyYAML and jsonschema.
 - Run `mkdocs build --strict` for GitHub Pages changes.
 - For rebuild changes, run `bash proxmox/rebuild/up.sh --plan` and validate shell syntax.
 - For live verification, follow the checks in
@@ -31,6 +34,7 @@ the architecture, service inventory, and operating guides.
 - The deployed Flux GitRepository tracks `redesign/proxmox` and starts at
   `proxmox/cluster`. Keep existing resource names, namespaces, sync paths,
   and PVC identities stable unless the task includes a migration.
+- `make`, `make up`, `make external` and `make rebuild` change remote resources.
 - Ask before running mutating live commands, changing Flux's deployed source,
   or pushing directly to `master`.
 - Keep kubeconfigs, tokens, plaintext Secrets, backups, and backup credentials

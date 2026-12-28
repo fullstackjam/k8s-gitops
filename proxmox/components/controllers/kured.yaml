@@ -1,0 +1,45 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kured
+  namespace: flux-system
+spec:
+  interval: 6h
+  url: https://kubereboot.github.io/charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kured
+  namespace: kube-system
+spec:
+  releaseName: kured
+  interval: 30m
+  timeout: 12m
+  chart:
+    spec:
+      chart: kured
+      version: "5.11.0"
+      sourceRef:
+        kind: HelmRepository
+        name: kured
+        namespace: flux-system
+  upgrade:
+    crds: CreateReplace
+  values:
+    configuration:
+      timeZone: Asia/Shanghai
+      rebootDays: [su]
+      startTime: "04:00"
+      endTime: "05:00"
+      period: 15m
+      concurrency: 1
+      forceReboot: false
+      drainTimeout: 10m
+      lockReleaseDelay: 10m
+      prometheusUrl: http://monitoring-kube-prometheus-prometheus.cloudlab-lab.svc:9090
+      alertFilterRegexp: "^(NodeNotReady|KubeNodeNotReady|KubePodNotReady|KubePersistentVolumeErrors|CloudLabDataDiskUsageHigh)$"
+      alertFilterMatchOnly: true
+    resources:
+      requests: {cpu: 5m, memory: 24Mi}
+      limits: {memory: 128Mi}

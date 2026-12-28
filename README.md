@@ -5,10 +5,19 @@ Three Ubuntu VMs run k3s with embedded etcd. Flux reconciles the cluster,
 Traefik handles Gateway API routing, and Longhorn stores workload data on
 dedicated VM disks.
 
+## Start here
+
+From the operator workstation, use the [Ansible and Terraform runbook](ansible/README.md).
+Prepare encrypted recovery inputs and external access once. For a replacement
+PVE host, use `make preview`, `make plan`, then `make up PVE_HOST=<management-ip>`.
+The default `make` target is a **live rebuild**. `make validate` runs local checks.
+The current deployed branch is unchanged until a separate migration.
+
 ## Architecture
 
 | Layer | Configuration |
 | --- | --- |
+| Operator | Ansible runs guarded PVE, Cloud-Init, k3s and recovery stages. Terraform owns Cloudflare resources with locked COS state. |
 | Proxmox | VMs 100, 101, and 102, each with 4 vCPUs, 8 GiB of RAM, and a 200 GiB data disk |
 | Networking | Management and LAN access over DHCP on `vmbr0`. Node and etcd traffic on `vmbr1` at `172.29.233.0/24`. |
 | GitOps | Flux bootstrap in [`proxmox/sync/`](proxmox/sync/), reconciliation root in [`proxmox/cluster/`](proxmox/cluster/), and workloads in [`proxmox/components/`](proxmox/components/) |
@@ -39,10 +48,10 @@ MongoDB, and Grafana, Prometheus, and Alertmanager. n8n starts with a fresh volu
 
 ## Validate a change
 
-Install Flux, kubectl, Helm, Mike Farah's yq, and kubeconform, then run:
+Use the Nix shell or equivalent operator tools from the runbook, then run:
 
 ```sh
-./scripts/validate-proxmox.sh
+make validate
 ```
 
 The validator renders the Flux tree and platform charts and checks the

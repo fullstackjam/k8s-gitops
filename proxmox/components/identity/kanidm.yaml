@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kanidm
+  namespace: cloudlab-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kanidm
+  template:
+    metadata:
+      labels:
+        app: kanidm
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: kanidm
+          image: kanidm/server:1.9.1@sha256:b58f502c4fae012f1a0b3cf5fd4c8966c4c376e214c509bb4b3f808c8b653e3c
+          ports:
+            - containerPort: 8443
+          readinessProbe:
+            tcpSocket:
+              port: 8443
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /data/server.toml
+              subPath: server.toml
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kanidm
+        - name: config
+          configMap:
+            name: kanidm
+        - name: tls
+          secret:
+            secretName: kanidm-tls
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kanidm
+  namespace: cloudlab-lab
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kanidm
+  namespace: cloudlab-lab
+spec:
+  type: NodePort
+  selector:
+    app: kanidm
+  ports:
+    - port: 8443
+      targetPort: 8443
+      nodePort: 30444

@@ -86,6 +86,15 @@ data:
             href: https://grafana.fullstackjam.com
         - Whoami:
             href: https://whoami.fullstackjam.com
+    - LAN:
+        - Excalidraw:
+            href: https://draw.lab.fullstackjam.com:30443
+        - Speedtest:
+            href: https://speedtest.lab.fullstackjam.com:30443
+        - Notifications:
+            href: https://ntfy.lab.fullstackjam.com:30443
+        - Kanidm:
+            href: https://auth.lab.fullstackjam.com:30444
   widgets.yaml: |
     []
   bookmarks.yaml: |

@@ -9,7 +9,7 @@ table inet k8s_gitops_lan {
         iifname != "cni0" ip daddr 10.42.0.1 tcp dport 17898 counter drop
         iifname "eth0" fib daddr type local tcp dport { 2379, 2380, 6443, 10250, 17898 } counter drop
         iifname "eth0" fib daddr type local udp dport 8472 counter drop
-        iifname "eth0" fib daddr type local tcp dport { 22, 30080 } ip saddr != @management_lan counter drop
-        iifname "eth0" fib daddr type local meta nfproto ipv6 tcp dport { 22, 30080 } counter drop
+        iifname "eth0" fib daddr type local tcp dport { 22, 30080, 30443, 30444 } ip saddr != @management_lan counter drop
+        iifname "eth0" fib daddr type local meta nfproto ipv6 tcp dport { 22, 30080, 30443, 30444 } counter drop
     }
 }

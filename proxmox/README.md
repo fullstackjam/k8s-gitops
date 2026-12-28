@@ -15,7 +15,7 @@ boot order.
 ## Validate locally
 
 Run `./scripts/validate-proxmox.sh` from the repository root. The script
-requires Flux, kubectl, Helm, Mike Farah's yq, and kubeconform. It renders
+requires Flux, kubectl, Helm, Mike Farah's yq, kubeconform, PyYAML and jsonschema. It renders
 the Flux tree and Traefik chart and checks the built-in Kubernetes resource
 schemas and the route, NodePort, and storage wiring.
 
