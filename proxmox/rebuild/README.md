@@ -26,41 +26,37 @@ python3 proxmox/rebuild/recovery.py export \
   --destination /secure/path/cloudlab-seed
 ```
 
-Encrypt the directory for offline storage. Treat the seed as confidential.
-Return the decrypted directory to `/root/cloudlab-seed` on the new PVE host
-with owner `root` and mode 0700 before rebuilding.
-
-For an age-encrypted tar archive, decrypt and extract it from a protected
-operator workstation using the matching age identity, then securely copy the
-resulting `cloudlab-seed` directory to the new host:
+Encrypt the directory for offline storage. Use an absolute output path and
+keep the identity separate from the archive. The deployment command reads
+the four expected members directly and adds the platform credentials.
 
 ```sh
-umask 077
-age --decrypt -i /secure/path/age-identity.txt /secure/path/recovery-seed.age | tar -xzf -
+tar -C /secure/path -czf - cloudlab-seed | age -r "$AGE_RECIPIENT" -o "$SEED"
 ```
 
 ## One-command rebuild
 
-Use Git to clone the published deployment branch from the PVE console. The
-rebuild entry point installs any missing host tools from the PVE installer's
-Debian base package sources.
+Follow the [operator runbook](../../ansible/README.md) on the workstation.
+Ansible verifies the host and Git revision and runs the three stages of
+`up.sh`. A previous four-file archive is sufficient as input to Ansible.
+The low-level host script additionally requires the generated `platform.json`
+and the adjusted Alertmanager configuration. Do not run it against a bare
+archive or an existing untagged cluster.
 
 ```sh
-git clone https://github.com/fullstackjam/k8s-gitops.git
-cd k8s-gitops
-bash proxmox/rebuild/up.sh --plan
-bash proxmox/rebuild/up.sh --seed /root/cloudlab-seed --activate
+make preview
+make up
 ```
 
 The entry point verifies that the checkout matches the published branch. It
 defaults to `master`. To rehearse an approved review branch on a disposable PVE
-host, clone that branch and pass `--branch <branch>`. The default recovery point
-is the latest CloudLab COS snapshot. Use `--snapshot <id>` for an explicit
+host, clone that branch and set `BRANCH=<branch>`. The default recovery point
+is the latest CloudLab COS snapshot. Use `SNAPSHOT=<id>` for an explicit
 snapshot. The job pins the selected snapshot for retries.
 
-Use `--activate` after confirming the old CloudLab Tunnel connector and writers
+Use `ACTIVATE=1` after confirming the old CloudLab Tunnel connector and writers
 are stopped. Omitting the flag performs the same cluster and data restore,
-ending at LAN acceptance. The command can then be rerun with `--activate`
+ending at LAN acceptance. The command can then be rerun with `ACTIVATE=1`
 against the same host and seed. Reserve routes to GitHub and its release assets,
 Ubuntu APT, the container registries used by the cluster, chart repositories,
 COS, the Health Auto Export build dependencies, and Cloudflare. The fresh
@@ -72,7 +68,7 @@ isolated host-to-guest bridge on `172.29.233.1/24`. The host uses this bridge
 for SSH provisioning. It then builds three embedded-etcd k3s servers, prepares
 Longhorn, restores the Kuma and MongoDB exports, and starts Flux. The Tunnel
 Secret and the scheduled COS backups are installed after LAN acceptance
-when running with `--activate`.
+when running with `ACTIVATE=1`.
 
 ## Resume and verify
 

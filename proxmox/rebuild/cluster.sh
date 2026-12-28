@@ -12,6 +12,9 @@ apply_secrets() {
         die "Failed to provision the recovery Secrets."
 }
 apply_secrets
+kube apply -f - < "$components/controllers/namespaces.yaml"
+kube apply --server-side --field-manager=cloudlab-rebuild -f - < "$seed/platform.json" >/dev/null 2>&1 ||
+    die "Failed to install platform credentials."
 restored=$(kube -n cloudlab-lab get configmap cos-recovery --ignore-not-found -o 'jsonpath={.data.snapshot}')
 if [ -n "$restored" ]; then
     [ "$restored" = "$backup_id" ] || die "The cluster already restored a different COS snapshot."
@@ -21,6 +24,7 @@ else
         die "The Tunnel is already configured. Refusing to restore application data over it."
     [ -z "$(kube -n flux-system get kustomization proxmox-lab --ignore-not-found -o name)" ] ||
         die "The cluster already has an active Flux root. Use the live recovery runbook."
+    echo "CHANGED: restoring COS snapshot"
     kube apply -f - < "$components/storage/longhorn.yaml"
     kube -n longhorn-system wait --for=condition=Ready helmrelease/longhorn --timeout=900s
     kube apply -f - < "$components/cloudlab-data/mongodb.yaml"
@@ -83,7 +87,8 @@ jq -n --arg branch "$branch" --arg revision "$revision" --arg url "$repository" 
     spec:{interval:"1m0s",url:$url,ref:{branch:$branch,commit:$revision}}
 }' | kube apply --server-side --field-manager=cloudlab-rebuild -f -
 kube apply -f - < "$root/proxmox/sync/cluster.yaml"
-for component in proxmox-lab proxmox-smoke proxmox-cloudlab-data proxmox-cloudlab-monitoring; do
+for component in proxmox-lab proxmox-smoke proxmox-cloudlab-data proxmox-controllers proxmox-bindings \
+    proxmox-observability proxmox-utilities proxmox-identity proxmox-cloudlab-monitoring; do
     kube -n flux-system wait --for=create "kustomization/$component" --timeout=300s
     kube -n flux-system wait --for=condition=Ready "kustomization/$component" --timeout=1200s
 done

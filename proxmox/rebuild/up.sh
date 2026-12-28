@@ -12,6 +12,7 @@ snapshot=latest
 seed=
 activate=0
 plan=0
+stage=all
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
@@ -21,12 +22,17 @@ usage() {
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --seed|--branch|--snapshot)
+        --seed|--branch|--snapshot|--stage)
             [ "$#" -ge 2 ] || die "Missing value for $1"
             case "$1" in
-                --seed) seed=$2 ;;
-                --branch) branch=$2 ;;
-                --snapshot) snapshot=$2 ;;
+    \
+            --stage) stage=$2 ;;
+    \
+            --seed) seed=$2 ;;
+    \
+            --branch) branch=$2 ;;
+    \
+            --snapshot) snapshot=$2 ;;
             esac
             shift
             ;;
@@ -52,7 +58,8 @@ fi
 [ -n "$seed" ] && [ -d "$seed" ] || die "Supply the secured recovery input directory with --seed."
 seed=$(realpath "$seed")
 [ "$(stat -c '%u:%a' "$seed")" = 0:700 ] || die "The seed directory must be root-owned with mode 0700."
-for file in ssh.pub backup.env secrets.json kuma-users.json; do
+case "$stage" in all|infrastructure|bootstrap|recover) ;; *) die "Unknown stage." ;; esac
+for file in ssh.pub backup.env secrets.json kuma-users.json platform.json; do
     [ -f "$seed/$file" ] && [ ! -L "$seed/$file" ] || die "Missing regular seed file: $file"
 done
 git check-ref-format --branch "$branch" >/dev/null
@@ -99,6 +106,7 @@ done
 install -d -m 0700 "$state/artifacts" "$state/restore"
 backup_id=$(python3 "$rebuild/recovery.py" prepare "$seed" "$state/restore" "$snapshot")
 printf 'Selected COS snapshot %s\n' "$backup_id"
+if [ "$stage" = all ] || [ "$stage" = infrastructure ]; then
 while read -r checksum file url; do
     target=$state/artifacts/$file
     if ! printf '%s  %s\n' "$checksum" "$target" | sha256sum --check --status; then
@@ -107,6 +115,7 @@ while read -r checksum file url; do
         mv "$target.incoming" "$target"
     fi
 done < "$rebuild/artifacts.tsv"
+fi
 
 if ! ip link show vmbr1 >/dev/null 2>&1; then
     [ ! -e /etc/network/interfaces.new ] || die "Resolve pending PVE network changes before creating vmbr1."
@@ -145,7 +154,15 @@ while read -r vmid name order <&3; do
     if [ ! -e "/etc/pve/qemu-server/$vmid.conf" ]; then
         cpu=x86-64-v2-AES
         [ "$vmid" != 101 ] || cpu=x86-64-v3
-        qm create "$vmid" --name "$name" --tags cloudlab-rebuild --cores 4 --memory 8192 --balloon 0             --ostype l26 --cpu "$cpu" --scsihw virtio-scsi-single             --scsi0 "local-zfs:0,import-from=$state/artifacts/noble-server-cloudimg-amd64.img"             --scsi1 "local-zfs:200,serial=LABDATA$vmid" --ide2 local-zfs:cloudinit --boot order=scsi0             --net0 virtio,bridge=vmbr0 --net1 virtio,bridge=vmbr1             --ipconfig0 ip=dhcp --ipconfig1 "ip=$(guest_ip "$vmid")/24" --ciuser ubuntu             --sshkeys "$state/authorized.pub" --ciupgrade 0 --agent enabled=1
+        [ "$stage" = all ] || [ "$stage" = infrastructure ] || die "Missing VM $vmid."
+        echo "CHANGED: provisioning VM $vmid"
+        qm create "$vmid" --name "$name" --tags cloudlab-rebuild --cores 4 --memory 8192 --balloon 0 \
+            --ostype l26 --cpu "$cpu" --scsihw virtio-scsi-single \
+            --scsi0 "local-zfs:0,import-from=$state/artifacts/noble-server-cloudimg-amd64.img" \
+            --scsi1 "local-zfs:200,serial=LABDATA$vmid" --ide2 local-zfs:cloudinit --boot order=scsi0 \
+            --net0 virtio,bridge=vmbr0 --net1 virtio,bridge=vmbr1 \
+            --ipconfig0 ip=dhcp --ipconfig1 "ip=$(guest_ip "$vmid")/24" --ciuser ubuntu \
+            --sshkeys "$state/authorized.pub" --ciupgrade 0 --agent enabled=1
     fi
     if ! qm config "$vmid" --current 1 | grep -E "^scsi0: .*size=32G(,|$)" >/dev/null; then
         qm resize "$vmid" scsi0 32G
@@ -156,6 +173,8 @@ while read -r vmid name order <&3; do
     if [ "$(qm status "$vmid")" != "status: running" ]; then qm start "$vmid"; fi
 done 3< "$inventory"
 
+[ "$stage" != infrastructure ] || exit 0
+
 while read -r vmid name order <&3; do
     poll 36 guest "$vmid" true
     guest "$vmid" install -d -m 0700 /home/ubuntu/.cloudlab-rebuild
@@ -163,7 +182,10 @@ while read -r vmid name order <&3; do
         guest "$vmid" sudo systemctl is-enabled --quiet k3s; then
         guest "$vmid" sudo systemctl start k3s
     else
-        tar -cf - -C "$root/proxmox" host -C "$rebuild" guest.sh k3s.service             -C "$state/artifacts" k3s k3s-airgap-images-amd64.tar.zst |
+        [ "$stage" != recover ] || die "Missing k3s on $vmid."
+        echo "CHANGED: installing k3s on $vmid"
+        tar -cf - -C "$root/proxmox" host -C "$rebuild" guest.sh k3s.service \
+            -C "$state/artifacts" k3s k3s-airgap-images-amd64.tar.zst |
             guest "$vmid" tar -xf - -C /home/ubuntu/.cloudlab-rebuild
         if [ "$vmid" != 100 ]; then
             guest 100 sudo cat /data/k3s/server/server/token |
@@ -179,6 +201,8 @@ while read -r vmid name order <&3; do
     kube wait --for=condition=Ready "node/$name" --timeout=180s
 done 3< "$inventory"
 kube label node k8s-gitops-lab-101 lab.k8s-gitops/avx=true --overwrite
+
+[ "$stage" != bootstrap ] || exit 0
 
 # shellcheck source=proxmox/rebuild/cluster.sh
 source "$rebuild/cluster.sh"

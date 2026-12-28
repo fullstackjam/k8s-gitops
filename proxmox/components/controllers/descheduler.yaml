@@ -1,0 +1,46 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: descheduler
+  namespace: flux-system
+spec:
+  interval: 6h
+  url: https://kubernetes-sigs.github.io/descheduler/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: descheduler
+  namespace: kube-system
+spec:
+  releaseName: descheduler
+  interval: 30m
+  timeout: 12m
+  chart:
+    spec:
+      chart: descheduler
+      version: "0.35.0"
+      sourceRef:
+        kind: HelmRepository
+        name: descheduler
+        namespace: flux-system
+  upgrade:
+    crds: CreateReplace
+  values:
+    schedule: "17 */6 * * *"
+    deschedulerPolicy:
+      maxNoOfPodsToEvictPerNode: 1
+      profiles:
+        - name: stateless
+          pluginConfig:
+            - name: DefaultEvictor
+              args:
+                minReplicas: 2
+                ignorePvcPods: true
+            - name: RemoveDuplicates
+              args:
+                namespaces:
+                  include: [cloudlab-lab]
+          plugins:
+            balance:
+              enabled: [RemoveDuplicates]

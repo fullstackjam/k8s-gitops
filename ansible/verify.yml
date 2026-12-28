@@ -1,0 +1,30 @@
+---
+- name: Read VM hardware from the Proxmox API
+  ansible.builtin.command:
+    argv: [pvesh, get, "/nodes/pve/qemu/{{ vm[0] }}/config", --output-format, json]
+  register: hardware
+  check_mode: false
+  changed_when: false
+
+- name: Verify resources and disk identity before installing k3s
+  vars:
+    config: "{{ hardware.stdout | from_json }}"
+  ansible.builtin.assert:
+    that:
+      - config.name == vm[1]
+      - config.cores | int == 4
+      - config.memory | int == 8192
+      - config.balloon | int == 0
+      - config.onboot | int == 1
+      - "'order=' ~ vm[2] in config.startup"
+      - "'bridge=vmbr0' in config.net0"
+      - "'bridge=vmbr1' in config.net1"
+      - "'size=32G' in config.scsi0"
+      - "'size=200G' in config.scsi1"
+      - "'serial=LABDATA' ~ vm[0] in config.scsi1"
+- name: Wait for Cloud-Init SSH from the private bridge
+  ansible.builtin.wait_for:
+    host: "172.29.233.{{ vm[0] | int - 89 }}"
+    port: 22
+    search_regex: SSH
+    timeout: 240

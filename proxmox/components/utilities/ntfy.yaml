@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  namespace: cloudlab-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ntfy
+  template:
+    metadata:
+      labels:
+        app: ntfy
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ntfy
+          image: binwiederhier/ntfy:v2.14.0@sha256:5a051798d14138c3ecb12c038652558ab6a077e1aceeb867c151cbf5fa8451ef
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 256Mi}
+          args: ["serve"]
+          envFrom:
+            - secretRef:
+                name: ntfy-auth
+          env:
+            - {name: NTFY_BASE_URL, value: "https://ntfy.lab.fullstackjam.com:30443"}
+            - {name: NTFY_LISTEN_HTTP, value: ":8080"}
+            - {name: NTFY_CACHE_FILE, value: /data/cache.db}
+            - {name: NTFY_AUTH_FILE, value: /data/auth.db}
+            - {name: NTFY_AUTH_DEFAULT_ACCESS, value: deny-all}
+            - {name: NTFY_ENABLE_SIGNUP, value: "false"}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ntfy
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ntfy
+  namespace: cloudlab-lab
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+  namespace: cloudlab-lab
+spec:
+  selector:
+    app: ntfy
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy
+  namespace: cloudlab-lab
+spec:
+  hostnames: [ntfy.lab.fullstackjam.com]
+  parentRefs:
+    - name: lab-secure
+      namespace: proxmox-lab
+      sectionName: websecure
+  rules:
+    - backendRefs:
+        - name: ntfy
+          port: 8080

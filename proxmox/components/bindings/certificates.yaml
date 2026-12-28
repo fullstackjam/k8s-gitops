@@ -1,0 +1,46 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: lab-acme
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: lab-acme-account
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: value
+        selector:
+          dnsZones: [fullstackjam.com]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lab-tls
+  namespace: proxmox-lab
+spec:
+  secretName: lab-tls
+  issuerRef:
+    name: lab-acme
+    kind: ClusterIssuer
+  dnsNames:
+    - dex.lab.fullstackjam.com
+    - ntfy.lab.fullstackjam.com
+    - draw.lab.fullstackjam.com
+    - speedtest.lab.fullstackjam.com
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kanidm-tls
+  namespace: cloudlab-lab
+spec:
+  secretName: kanidm-tls
+  issuerRef:
+    name: lab-acme
+    kind: ClusterIssuer
+  dnsNames:
+    - auth.lab.fullstackjam.com

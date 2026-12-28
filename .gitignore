@@ -9,3 +9,13 @@ Chart.lock
 site/
 .DS_Store
 .secrets.hash
+.terraform/
+*.tfstate*
+*.tfvars*
+*.tfplan
+*.tfbackend
+*.retry
+__pycache__/
+*.age
+*.sops.json
+cloudlab-seed/

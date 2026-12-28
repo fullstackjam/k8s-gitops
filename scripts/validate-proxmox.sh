@@ -23,6 +23,15 @@ render_release() {
   chart_version=$(yq -e 'select(.kind == "HelmRelease") | .spec.chart.spec.version' "$release")
   chart_repo=$(yq -e 'select(.kind == "HelmRepository") | .spec.url' "$release")
   yq -e 'select(.kind == "HelmRelease") | .spec.values' "$release" > "$work/$name-values.yaml"
+  if [ "$name" = dex ]; then
+    yq -r 'select(.kind == "ConfigMap") | .data["values.yaml"]' "$release" > "$work/dex-connector.yaml"
+    helm template dex dex --namespace "$namespace" --repo "$chart_repo" --version "$chart_version" \
+      -f "$work/dex-connector.yaml" -f "$work/dex-values.yaml" > "$work/dex-enrolled.yaml"
+    printf '%s\n' 'config: {enablePasswordDB: true, connectors: []}' > "$work/dex-bootstrap.yaml"
+    helm template dex dex --namespace "$namespace" --repo "$chart_repo" --version "$chart_version" \
+      -f "$work/dex-connector.yaml" -f "$work/dex-bootstrap.yaml" -f "$work/dex-values.yaml" > "$work/dex.yaml"
+    return
+  fi
   helm template "$name" "$name" --repo "$chart_repo" --version "$chart_version" \
     --namespace "$namespace" --kube-version 1.35.12 \
     -f "$work/$name-values.yaml" > "$work/$name.yaml"
@@ -31,9 +40,27 @@ render_release() {
 render_release traefik proxmox-lab proxmox/components/platform/traefik.yaml
 render_release longhorn longhorn-system proxmox/components/storage/longhorn.yaml
 
+for release in proxmox/components/{controllers,observability,identity}/*.yaml; do
+  if ! grep -q '^kind: HelmRelease$' "$release"; then continue; fi
+  name=$(yq -e 'select(.kind == "HelmRelease") | .metadata.name' "$release")
+  ns=$(yq -e 'select(.kind == "HelmRelease") | .metadata.namespace' "$release")
+  render_release "$name" "$ns" "$release"
+done
+
+python3 scripts/check-schemas.py "$work"
+
+yq -e 'select(.kind == "HelmRelease") | .spec.values' proxmox/components/cloudlab-monitoring/monitoring.yaml > "$work/monitoring-values.yaml"
+helm template monitoring kube-prometheus-stack --namespace cloudlab-lab --kube-version 1.35.12 \
+  --repo "$(yq -e '.spec.url' proxmox/components/cloudlab-monitoring/source.yaml)" \
+  --version "$(yq -e '.spec.chart.spec.version' proxmox/components/cloudlab-monitoring/monitoring.yaml)" \
+  -f "$work/monitoring-values.yaml" > "$work/monitoring.yaml"
+grep -q 'name: grafana-oidc' "$work/monitoring.yaml"
+grep -q 'url: http://loki:3100' "$work/monitoring.yaml"
+
 kubeconform -strict -summary -kubernetes-version 1.35.0 \
-  -skip CustomResourceDefinition,Gateway,GatewayClass,HTTPRoute,GitRepository,HelmRepository,HelmRelease,Kustomization \
+  -skip CustomResourceDefinition,Gateway,GatewayClass,HTTPRoute,GitRepository,HelmRepository,HelmRelease,Kustomization,Certificate,ClusterIssuer,SecretStore,ExternalSecret \
   "$work/sync.yaml" "$work/cluster.yaml" "$work/traefik.yaml" "$work/longhorn.yaml" \
+  "$work"/{cert-manager,external-dns,external-secrets,dex,dex-enrolled,alloy,loki,kured,descheduler}.yaml \
   proxmox/migrations/smoke-to-longhorn.yaml
 
 test "$(yq -e 'select(.kind == "Service" and .spec.type == "NodePort") | .spec.ports[] | .nodePort' "$work/traefik.yaml")" = 30080
