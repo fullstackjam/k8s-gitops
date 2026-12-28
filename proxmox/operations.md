@@ -15,7 +15,17 @@ declared in [the component manifests](components/).
 | `grafana-admin` | Grafana uses `admin-user` and `admin-password`. |
 | `cloudlab-alertmanager` | Alertmanager uses the native `alertmanager.yaml` configuration. |
 | `cloudflared` | The connector uses the existing CloudLab Tunnel `token`. |
-| `n8n` | Recovery requires the original `encryption-key` and matching n8n data. The deployment is currently scaled to zero. |
+
+## Private n8n setup
+
+With the Proxmox kubeconfig selected, run
+`kubectl -n cloudlab-lab port-forward service/n8n 5678:5678`
+and open http://localhost:5678 to register the owner. No ingress is
+published. Workflows can initiate outbound connections.
+
+The new database and generated encryption key live together on
+`n8n-fresh`. The COS job excludes this volume. Back up the entire
+directory consistently before reinstalling if new workflows must survive.
 
 ## Application backups
 

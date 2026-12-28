@@ -1,9 +1,7 @@
 # CloudLab application decisions
 
-This is the workload selection for the three 8 GiB Proxmox guests. It is
-based on the deployed branch's manifests, the CloudLab migration record,
-and the legacy archive. The decisions below describe what to operate going
-forward. This review changes documentation only.
+This is the target inventory for three 8 GiB guests. Only selected
+workloads belong in the Flux tree. There is no optional application catalog.
 
 ## Keep on Proxmox
 
@@ -17,34 +15,26 @@ forward. This review changes documentation only.
 
 Longhorn, Traefik, Cloudflare Tunnel, and Flux are platform dependencies.
 
-## Simplify access and defer recovery
+## Access and automation
 
 | Workload | Decision |
 | --- | --- |
 | Homepage | Keep the dashboard as a LAN shortcut. Retire its separate public route once any external bookmarks are updated. |
 | whoami | Keep it while checking the Tunnel and the R28S migration. After another public origin check is verified, retire the public whoami route. The LAN endpoint remains available for temporary request tracing. |
-| n8n | Keep at zero replicas pending a named workflow to restore, a consistent data copy, and its original encryption key. Preserve the source cloud disk and the target claim. Test exports and workflows in isolation before enabling executions. |
+| n8n | Start clean on a dedicated Longhorn claim. Use [private setup](operations.md#private-n8n-setup). Do not import legacy workflows or credentials. |
 
-Treat either route retirement as a separate change. Check the Cloudflare
-edge route, Flux HTTPRoute, and any probes or bookmarks together so that
-the public hostname has an intentional outcome. Keep the diagnostic
-endpoints during the current Tunnel investigation.
+## Platform work planned separately
 
-## Leave in the legacy archive
+- Keep Traefik and single-replica Longhorn. Omit ingress-nginx and Rook Ceph.
+- Keep Terraform for Cloudflare infrastructure. Add cert-manager, external-dns
+  and ntfy. Assign each DNS record to exactly one controller.
+- Bring back Dex. Redesign shared secrets around explicit per-consumer
+  access instead of distributing a global bundle.
+- Use Loki for logs. Exclude Elastic Stack and ECK.
 
-| Legacy workload | Decision |
-| --- | --- |
-| Portfolio | Continue serving the personal site on Cloudflare Workers. Leave the old Kubernetes deployment definition archived. |
-| Flask Watchlist, PulseHub | Leave the Argo CD definitions archived. Establish where the source repo and data live, which users or integrations remain, and how to restore before considering either workload again. |
-| Excalidraw, Speedtest | Skip permanent deployments. An on-demand LAN deployment is enough if a local use case comes back. |
-| Gitea, Woodpecker | Leave archived. GitHub already hosts the GitOps repository. Revisit only for a repository or build workflow with a local requirement. |
-| Harbor, Zot | Leave both archived. The current workloads have no dependency on either registry. If local image hosting becomes necessary, select one registry. |
-| Dex, Kanidm, External Secrets, global secrets | Leave the old identity and secret-management stack archived. Review a new application's authentication and secret requirements individually before adding a shared stack. |
-| Loki, Elasticsearch and ECK | Leave archived. Use existing workload logs and monitoring until a concrete log retention or search requirement justifies an additional service. |
+## Outside the deployment
 
-The [legacy snapshot](https://github.com/fullstackjam/k8s-gitops/tree/archive/legacy-argocd)
-preserves deployment definitions. For any legacy application with
-persistent data, verify an independent backup before any source volume
-cleanup. Applications mentioned only in the old architectural examples,
-such as Jellyfin, Matrix, and Paperless, had no application directories in
-the archived configuration and are outside the initial workload set.
+Leave Gitea, Woodpecker, Harbor, Zot, Flask Watchlist, Portfolio and PulseHub
+in the [legacy archive](https://github.com/fullstackjam/k8s-gitops/tree/archive/legacy-argocd).
+This does not retire services hosted outside Kubernetes. Other legacy
+components require a separate decision before adding manifests.
