@@ -1,168 +1,46 @@
 # k8s-gitops
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Documentation](https://img.shields.io/badge/docs-k8s--gitops.fullstackjam.com-green)](https://k8s-gitops.fullstackjam.com)
-[![Status](https://img.shields.io/badge/status-alpha-orange)](https://github.com/fullstackjam/k8s-gitops)
+GitOps configuration and operating guides for Jam's CloudLab on Proxmox.
+Three Ubuntu VMs run k3s with embedded etcd. Flux reconciles the cluster,
+Traefik handles Gateway API routing, and Longhorn stores workload data on
+dedicated VM disks.
 
-A comprehensive, production-ready Kubernetes homelab infrastructure built with Infrastructure as Code (IaC) and GitOps practices. This repository provides a complete solution for deploying and managing a self-hosted Kubernetes cluster with modern DevOps tools and best practices.
+## Architecture
 
-## 🚀 Features
+| Layer | Configuration |
+| --- | --- |
+| Proxmox | VMs 100, 101, and 102, each with 4 vCPUs, 8 GiB of RAM, and a 200 GiB data disk |
+| Networking | Management and LAN access over DHCP on `vmbr0`. Node and etcd traffic on `vmbr1` at `172.29.233.0/24`. |
+| GitOps | Flux bootstrap in [`proxmox/sync/`](proxmox/sync/), reconciliation root in [`proxmox/cluster/`](proxmox/cluster/), and workloads in [`proxmox/components/`](proxmox/components/) |
+| Storage | Longhorn with one replica per volume. Kuma and MongoDB application backups go to Tencent COS via restic. |
+| Routing | LAN access through Traefik on port 30080. Public access through the CloudLab Cloudflare Tunnel. |
 
-### Core Infrastructure
-- **Automated Bare Metal Provisioning**: PXE-based installation of Fedora Server across multiple nodes
-- **Kubernetes Cluster**: Deployed using [kubespray](https://github.com/fullstackjam/kubespray) for production-grade configuration
-- **GitOps Workflow**: ArgoCD for continuous deployment and configuration management
-- **Infrastructure as Code**: Everything defined declaratively with Ansible, Terraform, and Kubernetes manifests
+The deployed Flux source tracks `redesign/proxmox`. Its bootstrap objects,
+reconciliation path, and workload identities also appear in this repository's
+default-branch configuration for review.
 
-### Platform Services
-- **Container Registry**: Private container registry with Harbor
-- **CI/CD Pipeline**: Woodpecker CI for automated builds and deployments
-- **Git Repository**: Self-hosted Gitea for source code management
-- **Identity Management**: Kanidm for authentication and authorization
-- **Monitoring Stack**: Grafana, Prometheus, and Loki for observability
-- **Certificate Management**: Automated SSL/TLS certificates with cert-manager and Let's Encrypt
+## Operate CloudLab
 
-### Storage & Networking
-- **Distributed Storage**: Rook Ceph for reliable block and object storage
-- **Load Balancing**: NGINX Ingress Controller for traffic routing
-- **DNS Management**: External DNS integration with Cloudflare
-- **Secure Tunneling**: Cloudflare Tunnel for secure external access
+- [Proxmox setup and LAN moves](proxmox/README.md), including the R28S LAN at `192.168.2.0/24`
+- [Three-node k3s and Longhorn guide](proxmox/three-node.md)
+- [Secrets and backups](proxmox/operations.md)
+- [CloudLab recovery and public cutover record](proxmox/cloudlab-migration.md)
 
-### External Access
-- **Terraform Automation**: Automated setup of external access infrastructure
-- **Cloudflare Integration**: DNS management, tunnel configuration, and SSL certificates
-- **Monitoring Alerts**: ntfy integration for system notifications
+CloudLab includes Homepage, whoami, Uptime Kuma, Health Auto Export with
+MongoDB, and Grafana, Prometheus, and Alertmanager. n8n is defined with zero
+replicas pending data recovery.
 
-### Security & Backup
-- **Secret Management**: External Secrets Operator with encrypted storage
-- **Network Policies**: Cilium for network security and observability
-- **Automated Updates**: Renovate for dependency management
-- **Backup Solutions**: Automated backup strategies for data protection
+## Validate a change
 
-## 🏗️ Architecture
+Install Flux, kubectl, Helm, Mike Farah's yq, and kubeconform, then run:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Hardware Layer                           │
-│  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐        │
-│  │ Node 1  │  │ Node 2  │  │ Node 3  │  │ Node N  │        │
-│  │(Master) │  │(Worker) │  │(Worker) │  │(Worker) │        │
-│  └─────────┘  └─────────┘  └─────────┘  └─────────┘        │
-└─────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────────────────────────────────────┐
-│                 Infrastructure Layer                        │
-│  Fedora Server + kubespray + Kubernetes + Rook Ceph        │
-└─────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────────────────────────────────────┐
-│                   Platform Services                         │
-│  ArgoCD │ Gitea │ Woodpecker │ Harbor │ Kanidm │ Grafana    │
-└─────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────────────────────────────────────┐
-│                  Application Layer                          │
-│  Homepage │ Jellyfin │ Matrix │ Paperless │ Custom Apps     │
-└─────────────────────────────────────────────────────────────┘
+```sh
+./scripts/validate-proxmox.sh
 ```
 
-## 📚 Documentation
+The validator renders the Flux tree and platform charts and checks the
+Kubernetes schemas, Gateway wiring, and storage settings. The
+[Proxmox guide](proxmox/README.md) describes checks against the deployed cluster.
 
-Comprehensive documentation is available at [k8s-gitops.fullstackjam.com](https://k8s-gitops.fullstackjam.com), including:
-
-- **[Installation Guide](https://k8s-gitops.fullstackjam.com/installation/production/prerequisites/)**: Step-by-step setup instructions
-- **[Architecture Overview](https://k8s-gitops.fullstackjam.com/reference/architecture/overview/)**: Detailed system architecture
-- **[Concepts](https://k8s-gitops.fullstackjam.com/concepts/secrets-management/)**: Key concepts and design decisions
-- **[How-to Guides](https://k8s-gitops.fullstackjam.com/how-to-guides/expose-services-to-the-internet/)**: Common tasks and configurations
-- **[Roadmap](https://k8s-gitops.fullstackjam.com/reference/roadmap/)**: Current status and future plans
-
-## 🚀 Production Deployment
-
-For production deployment, see the [Production Installation Guide](https://k8s-gitops.fullstackjam.com/installation/production/prerequisites/).
-
-## 🛠️ Tech Stack
-
-### Infrastructure
-- **Operating System**: Fedora Server
-- **Container Orchestration**: Kubernetes (deployed with [kubespray](https://github.com/fullstackjam/kubespray))
-- **Infrastructure Automation**: Ansible
-- **External Access Setup**: Terraform (Cloudflare Tunnel, DNS, certificates)
-- **GitOps**: ArgoCD
-
-### Storage & Networking
-- **Storage**: Rook Ceph
-- **Load Balancer**: NGINX Ingress Controller
-- **Network Security**: Cilium CNI
-- **DNS**: External DNS + Cloudflare
-- **Tunneling**: Cloudflare Tunnel
-
-### Platform Services
-- **Version Control**: Gitea
-- **CI/CD**: Woodpecker CI
-- **Container Registry**: Harbor
-- **Identity Management**: Kanidm
-- **Monitoring**: Grafana + Prometheus + Loki
-- **Certificate Management**: cert-manager + Let's Encrypt
-
-### Development Tools
-- **Secret Management**: External Secrets Operator
-- **Dependency Updates**: Renovate
-- **Documentation**: MkDocs Material
-- **Configuration Management**: Helm Charts
-
-## 📁 Repository Structure
-
-```
-k8s-gitops/
-├── docs/                    # Documentation
-│   ├── concepts/           # Core concepts and explanations
-│   ├── how-to-guides/     # Step-by-step guides
-│   ├── installation/      # Installation instructions
-│   └── reference/         # Technical reference
-├── kubernetes/            # Kubernetes manifests
-│   ├── apps/             # Application deployments
-│   ├── platform/         # Platform services
-│   └── system/           # System components
-├── metal/                 # Bare metal provisioning (Ansible)
-│   └── kubespray/        # Kubernetes deployment with [kubespray](https://github.com/fullstackjam/kubespray) (submodule)
-├── external/             # External access setup with Terraform
-├── scripts/              # Utility scripts
-└── test/                 # Integration tests
-```
-
-## 🤝 Contributing
-
-We welcome contributions! Please see our [Contributing Guide](https://k8s-gitops.fullstackjam.com/reference/contributing/) for details.
-
-### Development Workflow
-
-1. Fork the repository
-2. Create a feature branch from `upstream/master`
-3. Make your changes
-4. Test your changes locally
-5. Submit a pull request
-
-## 📋 Status
-
-**Current Status**: Alpha
-
-This project is currently in alpha phase. While functional, it's primarily designed for learning and experimentation. See our [Roadmap](https://k8s-gitops.fullstackjam.com/reference/roadmap/) for planned features and stability improvements.
-
-## 📄 License
-
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
-
-**Important**: By using this project, you agree to:
-- Use the same GPL v3 license for any derived works
-- Keep your project open-source
-- Include proper attribution
-
-## 🙏 Acknowledgments
-
-- Inspired by [khuedoan/homelab](https://github.com/khuedoan/homelab)
-- Built with modern DevOps tools and practices
-- Community contributions and feedback
-
----
-
-**⭐ If you find this project helpful, please give it a star!**
+The Fedora, Kubespray, Argo CD, and Rook Ceph implementation is available
+under the [legacy archive tag](https://github.com/fullstackjam/k8s-gitops/tree/archive/legacy-argocd).

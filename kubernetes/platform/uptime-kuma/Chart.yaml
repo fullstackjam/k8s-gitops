@@ -1,7 +1,0 @@
-apiVersion: v2
-name: uptime-kuma
-version: 0.0.0
-dependencies:
-  - name: uptime-kuma
-    version: 4.0.0
-    repository: https://helm.irsigler.cloud

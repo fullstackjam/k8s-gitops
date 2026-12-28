@@ -1,2 +1,0 @@
-descheduler:
-  schedule: "0 * * * *"

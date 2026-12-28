@@ -6,8 +6,9 @@ Flux reads the public k8s-gitops repository over HTTPS. Its source is
 Flux reconciles Gateway API CRDs before Traefik and installs Longhorn before
 the smoke app. See the [three-node operation guide](three-node.md) for the
 private network, embedded etcd, and storage migration.
-See the [deployment handoff](../docs/reference/proxmox-redesign.md) for the
-legacy inventory and acceptance criteria.
+See the [Proxmox transition](../docs/reference/proxmox-redesign.md) for the
+deployment history. The [operations guide](operations.md) covers Secrets
+and the scheduled application backups.
 
 ## Validate locally
 
