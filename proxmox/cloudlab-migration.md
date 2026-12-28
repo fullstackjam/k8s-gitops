@@ -12,7 +12,7 @@ Proxmox connector after cutover. Preview routes remain available on port 30080.
 | Uptime Kuma | Restore the SQLite export to a Longhorn volume. Recreate a lab login and assign restored monitors to it. Review monitor egress and notification settings before starting checks. |
 | Health Auto Export and MongoDB | Restore the logical MongoDB archive to Longhorn with lab-only credentials. Validate a read path before enabling phone uploads. |
 | Grafana and Prometheus | Port provisioned dashboards and scrape configuration. Check separately for Grafana content created in the UI and metrics history that need their own export. Leave notification delivery disabled during parallel operation. |
-| n8n | Obtain a consistent copy of its data and the matching encryption key through a protected channel. Restore with workflow executions and outgoing integrations disabled during verification. The current restic backup procedure omits n8n. |
+| n8n | Start fresh. Leave the original cloud disk untouched. |
 | Cloudflare Tunnel | Reuse the existing remotely managed tunnel with the Proxmox connector and preserve the public hostnames. |
 
 Set `LAB_IP` to a Proxmox guest's current DHCP address and test the preview:
@@ -48,7 +48,7 @@ contains five paused monitors and 4,556 heartbeat records. MongoDB restored
 43 collections, 124,130 documents, and 85 indexes into its Longhorn volume.
 
 Kuma and Health Auto Export are reachable through authenticated local
-port-forwards. The restored Kuma account is lab-specific. n8n remains at
+port-forwards. The restored Kuma account is lab-specific. n8n was at
 zero replicas because this COS snapshot has no n8n export. Prometheus
 starts a new time series history, and Grafana uses the dashboards
 provisioned from configuration.
@@ -62,7 +62,7 @@ records. The Health Auto Export read API matched the restored count of
 Proxmox-only origin listener. An authenticated empty health upload and the
 public whoami pod identity verified the handover.
 
-n8n is intentionally offline. Its data remains on the original cloud server.
+n8n was offline during cutover. Its data remains on the original cloud server.
 After the source guest shut down and SSH stopped responding, the public
 checks passed again. The target backup timer uses the existing COS
 repository and retention schedule. The first successful Proxmox backup was

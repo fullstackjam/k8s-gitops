@@ -35,8 +35,7 @@ one command after installing Proxmox VE.
 - [Application inventory and retention decisions](proxmox/application-inventory.md)
 
 CloudLab includes Homepage, whoami, Uptime Kuma, Health Auto Export with
-MongoDB, and Grafana, Prometheus, and Alertmanager. n8n is defined with zero
-replicas pending data recovery.
+MongoDB, and Grafana, Prometheus, and Alertmanager. n8n starts with a fresh volume and [private owner setup](proxmox/operations.md#private-n8n-setup).
 
 ## Validate a change
 
