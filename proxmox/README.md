@@ -9,6 +9,8 @@ private network, embedded etcd, and storage migration.
 See the [Proxmox transition](../docs/reference/proxmox-redesign.md) for the
 deployment history. The [operations guide](operations.md) covers Secrets
 and the scheduled application backups.
+See the [PVE host inventory](pve/README.md) for VM hardware, bridges, and
+boot order.
 
 ## Validate locally
 
@@ -157,8 +159,9 @@ at the destination. Public hostnames use the existing Cloudflare Tunnel.
 
 1. Shut down the lab guests before moving the Proxmox host. After connecting
    PVE to the R28S LAN, find its lease in the router. Have the PVE console
-   available in case the old management address is unreachable. Start all
-   three guests from PVE so etcd can regain quorum.
+   available in case the old management address is unreachable. Verify all
+   three guests have autostarted; start any stopped guests from PVE so etcd
+   can regain quorum.
 2. Find the guest leases in the router or run
    `qm guest cmd 100 network-get-interfaces` on PVE for VMs 100, 101, and
    102. On each guest, run the read-only check with a copy of

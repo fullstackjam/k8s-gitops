@@ -10,6 +10,7 @@ the architecture, service inventory, and operating guides.
 | `proxmox/sync/` | Cluster Flux bootstrap objects |
 | `proxmox/cluster/` | Root Flux Kustomization and the component dependency graph |
 | `proxmox/components/` | Platform and application manifests |
+| `proxmox/pve/` | Proxmox host inventory and VM autostart policy |
 | `proxmox/host/` | Guest networking, firewall, and k3s startup files |
 | `proxmox/backup/` | COS backup program and systemd units |
 | `proxmox/migrations/` | One-time volume migration manifests |

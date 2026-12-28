@@ -21,6 +21,7 @@ default-branch configuration for review.
 
 ## Operate CloudLab
 
+- [PVE host inventory and VM autostart](proxmox/pve/README.md)
 - [Proxmox setup and LAN moves](proxmox/README.md), including the R28S LAN at `192.168.2.0/24`
 - [Three-node k3s and Longhorn guide](proxmox/three-node.md)
 - [Secrets and backups](proxmox/operations.md)
