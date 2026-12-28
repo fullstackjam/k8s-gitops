@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: smoke
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smoke
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: smoke
+  template:
+    metadata:
+      labels:
+        app: smoke
+    spec:
+      containers:
+        - name: http
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -ec
+            - |
+              if [ ! -s /data/id ]; then
+                cat /proc/sys/kernel/random/uuid > /data/id
+              fi
+              exec httpd -f -p 8080 -h /data
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /id
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: smoke-longhorn
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smoke
+spec:
+  selector:
+    app: smoke
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: smoke
+spec:
+  parentRefs:
+    - name: lab
+      sectionName: web
+  rules:
+    - backendRefs:
+        - name: smoke
+          port: 80

@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: smoke-to-longhorn
+  namespace: proxmox-lab
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: copy-marker
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -ec
+            - |
+              test -s /source/id
+              if [ -e /target/id ]; then
+                cmp /source/id /target/id
+              else
+                cp /source/id /target/id.tmp
+                mv /target/id.tmp /target/id
+              fi
+          volumeMounts:
+            - name: source
+              mountPath: /source
+              readOnly: true
+            - name: target
+              mountPath: /target
+      volumes:
+        - name: source
+          persistentVolumeClaim:
+            claimName: smoke
+        - name: target
+          persistentVolumeClaim:
+            claimName: smoke-longhorn

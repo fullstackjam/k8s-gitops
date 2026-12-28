@@ -1,0 +1,269 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: monitoring
+  namespace: cloudlab-lab
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: 93.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  upgrade:
+    crds: CreateReplace
+  values:
+    additionalPrometheusRulesMap:
+      cloudlab-storage:
+        groups:
+          - name: cloudlab.storage
+            rules:
+              - alert: CloudLabDataDiskUsageHigh
+                expr: |
+                  100 * (1 -
+                    node_filesystem_avail_bytes{mountpoint="/data",fstype="ext4"}
+                    / node_filesystem_size_bytes{mountpoint="/data",fstype="ext4"}
+                  ) > 80
+                for: 10m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: CloudLab /data usage exceeded 80% for ten minutes
+    defaultRules:
+      rules:
+        kubeControllerManager: false
+        kubeProxy: false
+        kubeSchedulerAlerting: false
+    grafana:
+      deleteDatasources:
+        - name: Thanos
+          orgId: 1
+      plugins:
+        - yesoreyeram-infinity-datasource@4.1.6
+      extraInitContainers:
+        - name: sync-healthyapps-dashboards
+          image: node:22-bookworm-slim@sha256:47725aca53d3295ec2d3be8f62726599b3033cc262edc2c7e429909b3ac599fc
+          command: ["node", "-e"]
+          args:
+            - |
+              const crypto = require('node:crypto');
+              const fs = require('node:fs');
+              const path = require('node:path');
+
+              const revision = 'd0f3a78e17aeb2e01fb7da89a4bf25f67057fc0e';
+              const files = {
+                'health-metrics.json': '83a85191a33bad93b452c4a9f15c6d190d4e0dbd3a64139eed0e2c4c4f21649c',
+                'workout-details.json': '6d5696e1f97d9bd6e44a5491b42dd4134dfc20155356a41c05dcc85ece35f105',
+                'workouts-table.json': 'e9754e96ef51bed850f9a100a8afe6a7a3627eee8bbb2d0498f6beed710ff088',
+              };
+              const patchVersion = 'heart-rate-timeseries-v1';
+              const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+              const cacheKey = sha256(JSON.stringify({ revision, files, patchVersion }));
+              const dashboardsDir = process.env.DASHBOARDS_DIR || '/var/lib/grafana/dashboards';
+              const targetDir = path.join(dashboardsDir, 'healthyapps');
+              const statePath = path.join(dashboardsDir, '.healthyapps-state.json');
+              const baseUrl = (
+                process.env.UPSTREAM_BASE_URL ||
+                `https://raw.githubusercontent.com/HealthyApps/health-auto-export-server/${revision}/dashboard-examples`
+              ).replace(/\/+$/, '');
+
+              function cacheValid() {
+                try {
+                  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+                  if (!state || state.cacheKey !== cacheKey || !state.outputs) return false;
+                  for (const name of Object.keys(files)) {
+                    const expected = state.outputs[name];
+                    if (typeof expected !== 'string') return false;
+                    if (sha256(fs.readFileSync(path.join(targetDir, name))) !== expected) return false;
+                  }
+                  return true;
+                } catch {
+                  return false;
+                }
+              }
+
+              async function fetchWithRetry(url) {
+                let lastError;
+                for (let attempt = 1; attempt <= 3; attempt++) {
+                  try {
+                    const response = await fetch(url, {
+                      headers: { Accept: 'application/json' },
+                      signal: AbortSignal.timeout(60000),
+                    });
+                    if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
+                    return Buffer.from(await response.arrayBuffer());
+                  } catch (error) {
+                    lastError = error;
+                    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+                  }
+                }
+                throw lastError;
+              }
+
+              function transformDashboard(name, rawText) {
+                let text = rawText;
+                if (name === 'workouts-table.json') {
+                  text = text
+                    .split('\n')
+                    .map((line) =>
+                      /-- .* --/.test(line)
+                        ? line
+                        : line.replace(/\$\{?DS_INFINITY-DATASOURCE-SERVER-INTERNAL\}?/g, 'bee4k1otx5urkf'),
+                    )
+                    .join('\n');
+                }
+                const dashboard = JSON.parse(text);
+                if (name === 'health-metrics.json') {
+                  const panel = (dashboard.panels || []).find((p) => p.id === 2 && p.title === 'Heart Rate');
+                  if (!panel || !panel.targets || !panel.targets[0]) {
+                    throw new Error('Expected Heart Rate panel was not found in health-metrics.json');
+                  }
+                  const query = panel.targets[0];
+                  // Individual readings have equal Min, Avg and Max, so candles have zero height.
+                  panel.type = 'timeseries';
+                  panel.options = {
+                    legend: { showLegend: true, displayMode: 'list', placement: 'bottom' },
+                    tooltip: { mode: 'single', sort: 'none' },
+                  };
+                  panel.fieldConfig.defaults.unit = 'bpm';
+                  panel.fieldConfig.defaults.color = { mode: 'palette-classic' };
+                  query.columns = query.columns.filter((c) => c.selector === 'date' || c.selector === 'Avg');
+                  return Buffer.from(JSON.stringify(dashboard), 'utf8');
+                }
+                return Buffer.from(text, 'utf8');
+              }
+
+              function writeAtomic(destination, content) {
+                const temp = path.join(dashboardsDir, `.tmp-${path.basename(destination)}-${process.pid}`);
+                try {
+                  fs.writeFileSync(temp, content);
+                  fs.renameSync(temp, destination);
+                } catch (error) {
+                  fs.rmSync(temp, { force: true });
+                  throw error;
+                }
+              }
+
+              (async () => {
+                fs.mkdirSync(targetDir, { recursive: true });
+                if (cacheValid()) return;
+                const rendered = {};
+                for (const [name, expectedSha] of Object.entries(files)) {
+                  const body = await fetchWithRetry(`${baseUrl}/${name}`);
+                  if (sha256(body) !== expectedSha) {
+                    throw new Error(`Unexpected SHA256 checksum for ${name}`);
+                  }
+                  rendered[name] = transformDashboard(name, body.toString('utf8'));
+                }
+                const outputs = {};
+                for (const [name, content] of Object.entries(rendered)) {
+                  writeAtomic(path.join(targetDir, name), content);
+                  outputs[name] = sha256(content);
+                }
+                writeAtomic(statePath, Buffer.from(JSON.stringify({ cacheKey, outputs }, null, 2), 'utf8'));
+              })().catch((error) => {
+                console.error(error && error.message ? error.message : error);
+                process.exit(1);
+              });
+          volumeMounts:
+            - name: storage
+              mountPath: /var/lib/grafana
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            - name: NODE_USE_ENV_PROXY
+              value: "1"
+            - name: HTTPS_PROXY
+              value: http://172.29.233.11:17898
+      dashboardProviders:
+        healthyapps.yaml:
+          apiVersion: 1
+          providers:
+            - name: healthyapps
+              folder: Health Auto Export
+              type: file
+              options:
+                path: /var/lib/grafana/dashboards/healthyapps
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      persistence:
+        enabled: true
+        storageClassName: longhorn
+        size: 5Gi
+      sidecar:
+        datasources:
+          resource: both
+      env:
+        HTTPS_PROXY: http://172.29.233.11:17898
+        NO_PROXY: localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,172.29.233.0/24,.svc,.cluster.local,.cluster.local.
+      grafana.ini:
+        server:
+          root_url: https://grafana.fullstackjam.com/
+      deploymentStrategy:
+        type: Recreate
+    prometheus:
+      prometheusSpec:
+        retention: 7d
+        retentionSize: 8GB
+        resources:
+          requests:
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: longhorn
+              accessModes:
+                - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 12Gi
+    alertmanager:
+      enabled: true
+      alertmanagerSpec:
+        image:
+          registry: quay.io
+          repository: prometheus/alertmanager
+          tag: v0.35.0
+        useExistingSecret: true
+        configSecret: cloudlab-alertmanager
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: longhorn
+              accessModes:
+                - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 1Gi
+  timeout: 15m
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: monitoring.coreos.com
+              version: v1
+              kind: Alertmanager
+            # Let the operator copy the native configuration without parsing it.
+            patch: |
+              - op: remove
+                path: /spec/alertmanagerConfigSelector
