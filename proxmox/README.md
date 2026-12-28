@@ -142,22 +142,54 @@ guest has reliable independent access to GitHub and the chart repository.
 
 ## Move to another LAN
 
-1. Check the destination router's LAN and routed subnets. The default k3s
-   Pod and Service ranges are `10.42.0.0/16` and `10.43.0.0/16`. The
-   private node range is `172.29.233.0/24`. Resolve any overlap before
-   connecting the lab.
-2. Shut down the lab guests before moving the Proxmox host. After connecting
-   the host at the destination, find the PVE lease in the router. Start
-   all three guests from PVE so etcd can regain quorum. Use
-   `qm guest cmd 100 network-get-interfaces` on PVE or find the DHCP leases
-   in the router, substituting the VM ID where needed.
-3. Confirm that the new lease is on `eth0` and that
-   `sudo nft list set inet k8s_gitops_lan management_lan` shows the new
-   connected prefix. Reopen the SSH API forward using the new guest
-   address. The kubeconfig keeps its loopback endpoint.
-4. Restore proxy access if the destination does not provide suitable
-   outbound access. Verify the Git revision, node readiness and smoke
-   route using the new guest lease.
+For the R28S, configure the LAN as `192.168.2.0/24` with router address
+`192.168.2.1` and DHCP enabled. PVE on `vmbr0` and each guest's `eth0` get
+their management address, gateway, and DNS from that LAN. If you want
+predictable management addresses, reserve leases using the management MACs
+shown by `ip link show vmbr0` on PVE and `qm config <id>` for guest `net0`.
+Choose addresses available on the R28S.
+
+The k3s node addresses and etcd peers stay on `vmbr1` (`172.29.233.0/24`).
+The Pod and Service ranges are `10.42.0.0/16` and `10.43.0.0/16`.
+Check that none of these ranges overlap a LAN, VPN, or other routed subnet
+at the destination. Public hostnames use the existing Cloudflare Tunnel.
+
+1. Shut down the lab guests before moving the Proxmox host. After connecting
+   PVE to the R28S LAN, find its lease in the router. Have the PVE console
+   available in case the old management address is unreachable. Start all
+   three guests from PVE so etcd can regain quorum.
+2. Find the guest leases in the router or run
+   `qm guest cmd 100 network-get-interfaces` on PVE for VMs 100, 101, and
+   102. On each guest, run the read-only check with a copy of
+   [check-lan.sh](host/check-lan.sh):
+
+   ```sh
+   sudo sh check-lan.sh 192.168.2.0/24 192.168.2.1
+   ```
+
+   The check verifies the connected route, default gateway, and firewall
+   allowlist. If DHCP has just renewed, let the firewall refresh timer run
+   and repeat the check. Use the PVE guest console if SSH is unavailable.
+3. Set `LAB_IP` to the new VM 100 lease and reopen the [SSH API forward](#install-k3s).
+   The kubeconfig keeps `https://127.0.0.1:16443`. If Flux or a workload still
+   uses the workstation proxy, reopen the [reverse forward](#outbound-connectivity)
+   to VM 100 at its new lease. This applies even if direct internet access on
+   the new LAN works, because those workloads have explicit proxy settings.
+4. Check all three nodes are `Ready` with their private InternalIPs and
+   verify Flux, the LAN smoke route, and the public Tunnel. Compare the
+   smoke route's persistent ID with its pre-move value if recorded.
+
+   ```sh
+   kubectl --kubeconfig "$LAB_KUBECONFIG" get nodes -o wide
+   flux --kubeconfig "$LAB_KUBECONFIG" get sources git
+   flux --kubeconfig "$LAB_KUBECONFIG" get kustomizations
+   curl -fsS "http://$LAB_IP:30080/id"
+   curl -fsS https://whoami.fullstackjam.com/
+   ```
+
+   On VM 100, use `systemctl list-timers cloudlab-backup.timer` to confirm the
+   next scheduled backup. After it runs, check `journalctl -u cloudlab-backup.service`
+   for the result.
 
 ## Accept the initial lab
 
