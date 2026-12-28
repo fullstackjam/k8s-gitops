@@ -10,6 +10,7 @@ the architecture, service inventory, and operating guides.
 | `proxmox/sync/` | Cluster Flux bootstrap objects |
 | `proxmox/cluster/` | Root Flux Kustomization and the component dependency graph |
 | `proxmox/components/` | Platform and application manifests |
+| `proxmox/rebuild/` | Fresh PVE host, guest, and CloudLab recovery entry point |
 | `proxmox/pve/` | Proxmox host inventory and VM autostart policy |
 | `proxmox/host/` | Guest networking, firewall, and k3s startup files |
 | `proxmox/backup/` | COS backup program and systemd units |
@@ -21,6 +22,7 @@ the architecture, service inventory, and operating guides.
 - Run `./scripts/validate-proxmox.sh` from the repository root. It requires Flux,
   kubectl, Helm, Mike Farah's yq, and kubeconform.
 - Run `mkdocs build --strict` for GitHub Pages changes.
+- For rebuild changes, run `bash proxmox/rebuild/up.sh --plan` and validate shell syntax.
 - For live verification, follow the checks in
   [proxmox/README.md](proxmox/README.md) with an explicit Proxmox kubeconfig.
 
