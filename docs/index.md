@@ -10,6 +10,7 @@ Tunnel traffic, and Longhorn uses one replica per workload volume.
 - [Three-node k3s and Longhorn](https://github.com/fullstackjam/k8s-gitops/blob/HEAD/proxmox/three-node.md)
 - [Secrets and backups](https://github.com/fullstackjam/k8s-gitops/blob/HEAD/proxmox/operations.md)
 - [CloudLab recovery and cutover](https://github.com/fullstackjam/k8s-gitops/blob/HEAD/proxmox/cloudlab-migration.md)
+- [Application inventory and retention decisions](https://github.com/fullstackjam/k8s-gitops/blob/HEAD/proxmox/application-inventory.md)
 
 ## Archive
 
