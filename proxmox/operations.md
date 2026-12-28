@@ -1,7 +1,7 @@
 # CloudLab operations
 
 Use the kubeconfig and SSH forward from the [Proxmox guide](README.md)
-for read-only checks and maintenance. Scheduled backups run inside VM 100.
+for read-only checks and maintenance. Scheduled backups run on the PVE host after activation.
 
 ## Secrets outside Git
 
@@ -46,30 +46,14 @@ from credential storage:
 - `AWS_ACCESS_KEY_ID`
 - `AWS_SECRET_ACCESS_KEY`
 
-The job requires `kubectl`, `restic`, `python3`, `flock`, and `gzip` on
-VM 100. It uses the root k3s kubeconfig at `/etc/rancher/k3s/k3s.yaml`.
-The [timer](backup/cloudlab-backup.timer) runs daily at 03:20 UTC.
-
-To install the job on a replacement VM 100, provision the credential file
-first. Then run from the copied `proxmox/backup` directory:
-
-```sh
-sudo install -d -m 0755 /opt/cloudlab-backup
-sudo install -m 0755 backup.sh /opt/cloudlab-backup/backup.sh
-sudo install -m 0644 export-kuma.py /opt/cloudlab-backup/export-kuma.py
-sudo install -m 0644 cloudlab-backup.service cloudlab-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now cloudlab-backup.timer
-```
-
-Check the timer and the most recent run:
+The timer starts daily at 03:20 UTC. It uses the pinned kubectl and private
+kubeconfig under `/var/lib/cloudlab-talos`. Check certificate expiration
+and renew the kubeconfig before it expires. Monitor the timer and service
+on PVE. A failed run retries after 15 minutes.
 
 ```sh
 systemctl list-timers cloudlab-backup.timer
-sudo journalctl -u cloudlab-backup.service --since yesterday
+journalctl -u cloudlab-backup.service --since yesterday
 ```
 
-Use the [migration record](cloudlab-migration.md) and its linked CloudLab
-restore guide when selecting a COS snapshot and checking restored data.
-Take and retain k3s etcd snapshots and the server token separately,
-following the [three-node guide](three-node.md).
+Keep [Talos identity and etcd backups](three-node.md) separately.

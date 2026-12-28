@@ -10,7 +10,10 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: node-agents
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: alloy
         - podSelector:

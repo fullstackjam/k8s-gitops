@@ -14,7 +14,7 @@ the architecture, service inventory, and operating guides.
 | `proxmox/components/` | Platform and application manifests |
 | `proxmox/rebuild/` | Fresh PVE host, guest, and CloudLab recovery entry point |
 | `proxmox/pve/` | Proxmox host inventory and VM autostart policy |
-| `proxmox/host/` | Guest networking, firewall, and k3s startup files |
+| `proxmox/talos/` | NoCloud machine configuration, extensions and Cilium |
 | `proxmox/backup/` | COS backup program and systemd units |
 | `proxmox/migrations/` | One-time volume migration manifests |
 | `docs/` | GitHub Pages source |
@@ -31,7 +31,7 @@ the architecture, service inventory, and operating guides.
 
 ## Operating boundaries
 
-- The deployed Flux GitRepository tracks `redesign/proxmox` and starts at
+- The live k3s cluster must not receive Talos changes. Its Flux GitRepository tracks `redesign/proxmox` and starts at
   `proxmox/cluster`. Keep existing resource names, namespaces, sync paths,
   and PVC identities stable unless the task includes a migration.
 - `make`, `make up`, `make external` and `make rebuild` change remote resources.

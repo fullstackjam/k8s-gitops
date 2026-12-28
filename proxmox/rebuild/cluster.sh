@@ -1,10 +1,16 @@
-# Sourced by up.sh after all three k3s servers are Ready.
+# Sourced by up.sh after all three Talos servers are Ready.
 components=$root/proxmox/components
 kube apply -f - < "$state/artifacts/install.yaml"
 for controller in source-controller kustomize-controller helm-controller; do
     kube -n flux-system rollout status "deployment/$controller" --timeout=300s
 done
 
+# Serve authenticated kubelet TLS before using exec during the data restore.
+kube apply -f - < "$components/controllers/kubelet-csr-approver.yaml"
+kube -n kube-system wait --for=condition=Ready helmrelease/kubelet-csr-approver --timeout=600s
+while read -r _ name _ <&3; do
+    poll 36 kube get --raw "/api/v1/nodes/$name/proxy/healthz"
+done 3< "$inventory"
 kube apply -f - < "$components/cloudlab-apps/namespace.yaml"
 apply_secrets() {
     python3 "$rebuild/recovery.py" secrets "$seed" "$@" |
@@ -113,13 +119,13 @@ if [ "$activate" -eq 1 ]; then
         curl -fsS --max-time 10 https://whoami.fullstackjam.com/ | grep -Fx "Hostname: $candidate"
     }
     poll 12 verify_origin
-    guest 100 sudo install -d -m 0700 /etc/cloudlab /opt/cloudlab-backup
-    guest 100 sudo sh -ec 'umask 077; cat > /etc/cloudlab/backup.env' < "$seed/backup.env"
-    tar -cf - -C "$root/proxmox" backup | guest 100 sudo tar -xf - -C /opt/cloudlab-backup --strip-components=1
-    guest 100 sudo install -m 0644 /opt/cloudlab-backup/cloudlab-backup.service \
-        /opt/cloudlab-backup/cloudlab-backup.timer /etc/systemd/system/
-    guest 100 sudo systemctl daemon-reload
-    guest 100 sudo systemctl enable --now cloudlab-backup.timer
+    install -d -m 0700 /etc/cloudlab /opt/cloudlab-backup
+    install -m 0600 "$seed/backup.env" /etc/cloudlab/backup.env
+    install -m 0700 "$root/proxmox/backup/backup.sh" /opt/cloudlab-backup/
+    install -m 0600 "$root/proxmox/backup/export-kuma.py" /opt/cloudlab-backup/
+    install -m 0644 "$root/proxmox/backup/"cloudlab-backup.{service,timer} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now cloudlab-backup.timer
     printf 'Public Proxmox origin verified and the COS backup timer enabled.\n'
 fi
 

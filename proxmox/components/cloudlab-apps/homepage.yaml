@@ -88,11 +88,11 @@ data:
             href: https://whoami.fullstackjam.com
     - LAN:
         - Excalidraw:
-            href: https://draw.lab.fullstackjam.com:30443
+            href: https://draw.lab.fullstackjam.com
         - Speedtest:
-            href: https://speedtest.lab.fullstackjam.com:30443
+            href: https://speedtest.lab.fullstackjam.com
         - Notifications:
-            href: https://ntfy.lab.fullstackjam.com:30443
+            href: https://ntfy.lab.fullstackjam.com
         - Kanidm:
             href: https://auth.lab.fullstackjam.com:30444
   widgets.yaml: |

@@ -4,3 +4,4 @@ resources:
   - certificates.yaml
   - oidc.yaml
   - tls-service.yaml
+  - lan-ip.yaml

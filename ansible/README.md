@@ -51,10 +51,9 @@ Terraform outputs without applying cloud changes. The playbook verifies
 the published revision and performs these stages in order.
 
 1. Validate the recovery snapshot and pinned artifacts. Provision vmbr1 and
-   VMs 100–102 with Cloud-Init and autostart. Verify CPU, memory, guest NICs,
-   boot order, disk serials, disk sizes and private SSH reachability.
-2. Initialize blank data disks and bootstrap three k3s servers with embedded
-   etcd. An existing guest must have matching inventory and ownership tags.
+   VMs 100–102 with private NoCloud media and autostart. Verify CPU, memory, guest NICs,
+   boot order, disk serials, disk sizes and private Talos API reachability.
+2. Verify the dedicated Talos data volumes, bootstrap etcd once and deploy Cilium through KubePrism. An existing guest must have matching inventory and ownership tags.
 3. Apply Flux, seed credentials and Longhorn. Restore Kuma and MongoDB once,
    reconcile applications and verify LAN storage and authenticated Health reads.
 
@@ -64,18 +63,19 @@ untagged cluster. A second restore requires a new environment.
 
 ## LAN and activation
 
-Reserve the guest leases on the R28S. Point the LAN DNS names below at the
-management address of a running guest. The clients and CoreDNS must be able
-to resolve them. Use a router wildcard rewrite for `*.lab.fullstackjam.com`
-if available. DNS-01 uses the public authoritative zone. The new services
-have no public Tunnel routes. Port 30080 remains the existing HTTP listener.
+Reserve the [three fixed MACs](../proxmox/pve/README.md) on R28S. Exclude
+192.168.2.200 from DHCP. Resolve draw, speedtest, ntfy and dex under
+`lab.fullstackjam.com` to 192.168.2.200. Override auth.lab.fullstackjam.com
+to 192.168.2.100 for the Kanidm TLS NodePort. The clients and CoreDNS must
+resolve these names. DNS-01 uses the public authoritative zone. None of
+the services below have public Tunnel routes.
 
 | LAN URL | Service |
 | --- | --- |
-| https://draw.lab.fullstackjam.com:30443 | Excalidraw, browser-local documents |
-| https://speedtest.lab.fullstackjam.com:30443 | OpenSpeedTest |
-| https://ntfy.lab.fullstackjam.com:30443 | Subscribe to `alerts` as `subscriber` |
-| https://dex.lab.fullstackjam.com:30443 | OIDC issuer |
+| https://draw.lab.fullstackjam.com | Excalidraw, browser-local documents |
+| https://speedtest.lab.fullstackjam.com | OpenSpeedTest |
+| https://ntfy.lab.fullstackjam.com | Subscribe to `alerts` as `subscriber` |
+| https://dex.lab.fullstackjam.com | OIDC issuer |
 | https://auth.lab.fullstackjam.com:30444 | Kanidm directly over TLS |
 
 For a fresh setup, connect kubectl through the [private API forward](../proxmox/README.md).
@@ -97,7 +97,7 @@ empty local password database and no gRPC management endpoint. Grafana
 keeps its administrator login and disables OAuth auto-registration.
 After initializing the Kanidm administrator privately, register a confidential
 OIDC client named `dex`, with PKCE, the exact redirect URI
-`https://dex.lab.fullstackjam.com:30443/callback`, and a group scope map for
+`https://dex.lab.fullstackjam.com/callback`, and a group scope map for
 openid, profile, email and groups. See the
 [Kanidm OAuth guide](https://kanidm.github.io/kanidm/master/integrations/oauth2.html).
 Use `sops edit "$SETTINGS"` to add the top-level string `kanidm` containing
@@ -113,8 +113,7 @@ unencrypted settings, subscriber passwords, or a plan in Git.
 
 ## Maintenance limits
 
-Kured can drain and reboot one guest at a time on Sunday from 04:00 to
-05:00 Shanghai time when a reboot is requested. It does not force a drain.
+Schedule Talos maintenance [one server at a time](../proxmox/three-node.md).
 The descheduler considers duplicate replicas in the application namespace
 and excludes PVC-backed pods. Single-replica storage and node-pinned
 MongoDB mean maintenance can cause downtime. All guests share one host.

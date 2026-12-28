@@ -2,12 +2,41 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-for tool in flux kubectl helm yq kubeconform; do
+for tool in flux kubectl helm yq kubeconform curl shasum; do
   command -v "$tool" >/dev/null || { echo "Required CLI missing: $tool" >&2; exit 1; }
 done
 
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
+
+case "$(uname -m)" in
+  x86_64) arch=amd64 ;;
+  arm64|aarch64) arch=arm64 ;;
+  *) echo "Unsupported talosctl architecture" >&2; exit 1 ;;
+esac
+client=talosctl-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch
+sha=$(awk -v file="$client" '$2 == file {print $1}' proxmox/talos/cli.sha256)
+test -n "$sha"
+if ! command -v talosctl >/dev/null || ! printf '%s  %s\n' "$sha" "$(command -v talosctl)" | shasum -a 256 -c - >/dev/null 2>&1; then
+  curl -fsSL --retry 2 "https://github.com/siderolabs/talos/releases/download/v1.14.9/$client" -o "$work/talosctl"
+  printf '%s  %s\n' "$sha" "$work/talosctl" | shasum -a 256 -c -
+  chmod 0700 "$work/talosctl"
+  export PATH="$work:$PATH"
+fi
+python3 proxmox/talos/render.py "$work/config"
+python3 scripts/verify-talos.py "$work/config"
+read -r checksum _ url < <(awk '$2=="cilium.tgz"' proxmox/rebuild/artifacts.tsv)
+curl -fsSL --retry 2 "$url" -o "$work/cilium.tgz"
+printf '%s  %s\n' "$checksum" "$work/cilium.tgz" | shasum -a 256 -c -
+helm template cilium "$work/cilium.tgz" -n kube-system --kube-version 1.35.12 \
+  -f proxmox/talos/cilium.yaml > "$work/cilium.yaml"
+grep -q 'kube-proxy-replacement: "true"' "$work/cilium.yaml"
+grep -q 'enable-l2-announcements: "true"' "$work/cilium.yaml"
+if grep -q 'SYS_MODULE' "$work/cilium.yaml"; then exit 1; fi
+for crd in v2/ciliumloadbalancerippools v2alpha1/ciliuml2announcementpolicies; do
+    curl -fsSL --retry 2 "https://raw.githubusercontent.com/cilium/cilium/v1.20.6/pkg/k8s/apis/cilium.io/client/crds/$crd.yaml" \
+      -o "$work/${crd#*/}.yaml"
+done
 
 kubectl kustomize proxmox/sync > "$work/sync.yaml"
 flux build kustomization proxmox-lab \
@@ -56,18 +85,19 @@ helm template monitoring kube-prometheus-stack --namespace cloudlab-lab --kube-v
   -f "$work/monitoring-values.yaml" > "$work/monitoring.yaml"
 grep -q 'name: grafana-oidc' "$work/monitoring.yaml"
 grep -q 'url: http://loki:3100' "$work/monitoring.yaml"
+test "$(yq -e 'select(.kind == "DaemonSet" and .metadata.labels."app.kubernetes.io/name" == "prometheus-node-exporter") | .metadata.namespace' "$work/monitoring.yaml")" = node-agents
 
 kubeconform -strict -summary -kubernetes-version 1.35.0 \
-  -skip CustomResourceDefinition,Gateway,GatewayClass,HTTPRoute,GitRepository,HelmRepository,HelmRelease,Kustomization,Certificate,ClusterIssuer,SecretStore,ExternalSecret \
+  -skip CustomResourceDefinition,Gateway,GatewayClass,HTTPRoute,GitRepository,HelmRepository,HelmRelease,Kustomization,Certificate,ClusterIssuer,SecretStore,ExternalSecret,CiliumLoadBalancerIPPool,CiliumL2AnnouncementPolicy,Issuer \
   "$work/sync.yaml" "$work/cluster.yaml" "$work/traefik.yaml" "$work/longhorn.yaml" \
-  "$work"/{cert-manager,external-dns,external-secrets,dex,dex-enrolled,alloy,loki,kured,descheduler}.yaml \
+  "$work"/{cert-manager,external-dns,external-secrets,dex,dex-enrolled,alloy,loki,metrics-server,kubelet-csr-approver,cilium,descheduler}.yaml \
   proxmox/migrations/smoke-to-longhorn.yaml
 
 test "$(yq -e 'select(.kind == "Service" and .spec.type == "NodePort") | .spec.ports[] | .nodePort' "$work/traefik.yaml")" = 30080
 test "$(yq -e 'select(.kind == "Gateway") | .metadata.name' "$work/traefik.yaml")" = lab
 test "$(yq -e 'select(.kind == "HTTPRoute" and .metadata.name == "smoke") | .spec.parentRefs[0].name' "$work/cluster.yaml")" = lab
 yq -e 'select(.kind == "Gateway") | .spec.listeners[] | select(.name == "web") | .allowedRoutes.namespaces.selector.matchExpressions[].values | contains(["proxmox-lab", "cloudlab-lab"])' "$work/traefik.yaml" > /dev/null
-test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke") | .spec.storageClassName' "$work/cluster.yaml")" = local-path
+test "$(yq -Ne 'select(.kind == "PersistentVolumeClaim") | .spec.storageClassName' "$work/cluster.yaml" | sort -u)" = longhorn
 
 test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke-longhorn") | .spec.storageClassName' "$work/cluster.yaml")" = longhorn
 test "$(yq -e 'select(.kind == "Deployment" and .metadata.name == "smoke") | .spec.template.spec.volumes[] | select(.name == "data") | .persistentVolumeClaim.claimName' "$work/cluster.yaml")" = smoke-longhorn
@@ -75,4 +105,4 @@ storageclass=$(yq -e 'select(.kind == "ConfigMap" and .metadata.name == "longhor
 test "$(yq -e '.parameters.numberOfReplicas' <<< "$storageclass")" = 1
 settings=$(yq -e 'select(.kind == "ConfigMap" and .metadata.name == "longhorn-default-setting") | .data["default-setting.yaml"]' "$work/longhorn.yaml")
 test "$(yq -e '.default-replica-count' <<< "$settings")" = 1
-test "$(yq -e '.default-data-path' <<< "$settings")" = /data/longhorn
+test "$(yq -e '.default-data-path' <<< "$settings")" = /var/mnt/longhorn

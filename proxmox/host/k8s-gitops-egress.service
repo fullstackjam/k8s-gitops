@@ -1,7 +1,0 @@
-[Unit]
-Description=Forward lab pod proxy connections to the SSH listener
-
-[Service]
-ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:17897
-DynamicUser=yes
-NoNewPrivileges=yes

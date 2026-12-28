@@ -1,7 +1,7 @@
 # k8s-gitops
 
 GitOps configuration and operating guides for Jam's CloudLab on Proxmox.
-Three Ubuntu VMs run k3s with embedded etcd. Flux reconciles the cluster,
+The replacement target uses three Talos VMs with embedded etcd and Cilium. Flux reconciles the cluster,
 Traefik handles Gateway API routing, and Longhorn stores workload data on
 dedicated VM disks.
 
@@ -17,16 +17,17 @@ The current deployed branch is unchanged until a separate migration.
 
 | Layer | Configuration |
 | --- | --- |
-| Operator | Ansible runs guarded PVE, Cloud-Init, k3s and recovery stages. Terraform owns Cloudflare resources with locked COS state. |
+| Operator | Ansible runs guarded PVE, NoCloud, Talos and recovery stages. Terraform owns Cloudflare resources with locked COS state. |
 | Proxmox | VMs 100, 101, and 102, each with 4 vCPUs, 8 GiB of RAM, and a 200 GiB data disk |
 | Networking | Management and LAN access over DHCP on `vmbr0`. Node and etcd traffic on `vmbr1` at `172.29.233.0/24`. |
 | GitOps | Flux bootstrap in [`proxmox/sync/`](proxmox/sync/), reconciliation root in [`proxmox/cluster/`](proxmox/cluster/), and workloads in [`proxmox/components/`](proxmox/components/) |
 | Storage | Longhorn with one replica per volume. Kuma and MongoDB application backups go to Tencent COS via restic. |
-| Routing | LAN access through Traefik on port 30080. Public access through the CloudLab Cloudflare Tunnel. |
+| Routing | LAN HTTPS through the Cilium VIP 192.168.2.200 and Traefik. HTTP diagnostics on port 30080. Public access through the CloudLab Cloudflare Tunnel. |
 
-The deployed Flux source tracks `redesign/proxmox`. Its bootstrap objects,
-reconciliation path, and workload identities also appear in this repository's
-default-branch configuration for review.
+The existing k3s Flux source stays on `redesign/proxmox`. This branch
+targets fresh PVE installations only. Never point the old cluster at this
+tree. The installation pins Talos v1.14.9, Kubernetes v1.35.12, Cilium
+1.20.6 with Hubble Relay and Flux v2.10.2.
 
 ## Rebuild CloudLab
 
@@ -38,7 +39,7 @@ one command after installing Proxmox VE.
 
 - [PVE host inventory and VM autostart](proxmox/pve/README.md)
 - [Proxmox setup and LAN moves](proxmox/README.md), including the R28S LAN at `192.168.2.0/24`
-- [Three-node k3s and Longhorn guide](proxmox/three-node.md)
+- [Three-node Talos and Longhorn guide](proxmox/three-node.md)
 - [Secrets and backups](proxmox/operations.md)
 - [CloudLab recovery and public cutover record](proxmox/cloudlab-migration.md)
 - [Application inventory and retention decisions](proxmox/application-inventory.md)

@@ -1,11 +1,13 @@
 [Unit]
 Description=Back up Proxmox CloudLab application data to COS
 Wants=network-online.target
-After=network-online.target k3s.service
-RequiresMountsFor=/data
+After=network-online.target pve-guests.service
+RequiresMountsFor=/var/lib/cloudlab-talos
 
 [Service]
 Type=oneshot
+Restart=on-failure
+RestartSec=15min
 EnvironmentFile=/etc/cloudlab/backup.env
 UMask=0077
 ExecStart=/opt/cloudlab-backup/backup.sh

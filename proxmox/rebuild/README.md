@@ -15,7 +15,7 @@ Kuma user records, and Kubernetes Secrets for Health Auto Export, Grafana,
 Alertmanager, and the existing Cloudflare Tunnel.
 
 From an operator workstation with the working kubeconfig, provide a copy of
-VM 100's root-only `/etc/cloudlab/backup.env` through a protected local path:
+the original k3s VM 100's or the replacement PVE host's root-only `/etc/cloudlab/backup.env` through a protected local path:
 
 ```sh
 umask 077
@@ -58,25 +58,24 @@ Use `ACTIVATE=1` after confirming the old CloudLab Tunnel connector and writers
 are stopped. Omitting the flag performs the same cluster and data restore,
 ending at LAN acceptance. The command can then be rerun with `ACTIVATE=1`
 against the same host and seed. Reserve routes to GitHub and its release assets,
-Ubuntu APT, the container registries used by the cluster, chart repositories,
+Debian APT, Talos Image Factory, the container registries used by the cluster, chart repositories,
 COS, the Health Auto Export build dependencies, and Cloudflare. The fresh
 deployment uses the R28S site's own internet access.
 
-The script imports the verified Ubuntu image into VM 100, 101, and 102,
-configures fixed VM resources, marks them for autostart, and creates an
-isolated host-to-guest bridge on `172.29.233.1/24`. The host uses this bridge
-for SSH provisioning. It then builds three embedded-etcd k3s servers, prepares
-Longhorn, restores the Kuma and MongoDB exports, and starts Flux. The Tunnel
-Secret and the scheduled COS backups are installed after LAN acceptance
-when running with `ACTIVATE=1`.
+The host verifies SHA-256 pins in [artifacts.tsv](artifacts.tsv).
+It imports Talos NoCloud disks and builds per-node configuration media.
+The Talos API is private. There is no guest SSH. The first bootstrap
+installs Cilium and Hubble with Helm before Flux starts. The remaining
+components come from Git. The PVE backup timer and Cloudflare connector
+are activated only with `ACTIVATE=1`.
 
 ## Resume and verify
 
 The script is intended for a clean PVE host. It refuses existing VM IDs unless
 their recorded names, data disk identities, and bootstrap tags belong to this
 procedure. It formats only the newly allocated empty guest data disks and
-keeps the recovery state and per-host SSH identity in
-`/var/lib/k8s-gitops-rebuild`. Keep that directory protected. After correcting
+keeps recovery state, generated Talos secrets and API credentials in
+`/var/lib/cloudlab-talos`. Keep that directory protected. After correcting
 an error, rerun the same command and check the stage reported by the script.
 
 The restored services include Homepage, whoami, Kuma, Health Auto Export

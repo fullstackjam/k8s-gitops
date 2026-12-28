@@ -33,7 +33,7 @@ spec:
             - secretRef:
                 name: ntfy-auth
           env:
-            - {name: NTFY_BASE_URL, value: "https://ntfy.lab.fullstackjam.com:30443"}
+            - {name: NTFY_BASE_URL, value: "https://ntfy.lab.fullstackjam.com"}
             - {name: NTFY_LISTEN_HTTP, value: ":8080"}
             - {name: NTFY_CACHE_FILE, value: /data/cache.db}
             - {name: NTFY_AUTH_FILE, value: /data/auth.db}

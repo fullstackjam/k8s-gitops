@@ -25,14 +25,10 @@ while [ "$#" -gt 0 ]; do
         --seed|--branch|--snapshot|--stage)
             [ "$#" -ge 2 ] || die "Missing value for $1"
             case "$1" in
-    \
-            --stage) stage=$2 ;;
-    \
-            --seed) seed=$2 ;;
-    \
-            --branch) branch=$2 ;;
-    \
-            --snapshot) snapshot=$2 ;;
+                --stage) stage=$2 ;;
+                --seed) seed=$2 ;;
+                --branch) branch=$2 ;;
+                --snapshot) snapshot=$2 ;;
             esac
             shift
             ;;
@@ -44,13 +40,14 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 
+mac() { printf '02:29:23:30:0%s:%02d' "$1" "$(($2 - 100))"; }
 guest_ip() { printf '172.29.233.%s' "$(($1 - 89))"; }
 if [ "$plan" -eq 1 ]; then
     printf 'PVE pve / local-zfs / existing LAN bridge vmbr0 / isolated bridge vmbr1 (172.29.233.1/24)\n'
     while read -r vmid name order; do
-        printf '%s %s %s 4 vCPU / 8 GiB / 32+200 GiB / autostart order %s\n' "$vmid" "$name" "$(guest_ip "$vmid")" "$order"
+        printf '%s %s %s management %s DHCP 4 vCPU / 8 GiB / 32+200 GiB / autostart order %s\n' "$vmid" "$name" "$(guest_ip "$vmid")" "$(mac 0 "$vmid")" "$order"
     done < "$inventory"
-    printf 'k3s embedded etcd -> Longhorn -> COS restore -> Flux apps -> LAN checks -> optional public activation\n'
+    printf 'Talos + etcd VIP 172.29.233.10 -> Cilium + Hubble -> Longhorn -> COS restore -> Flux apps -> LAN checks -> optional public activation\n'
     exit 0
 fi
 
@@ -76,29 +73,36 @@ revision=$(git rev-parse HEAD)
 remote=$(git ls-remote --exit-code "$repository" "refs/heads/$branch" | cut -f1)
 [ "$remote" = "$revision" ] || die "Checkout must match the published branch $branch."
 
-state=/var/lib/k8s-gitops-rebuild
+state=/var/lib/cloudlab-talos
 install -d -m 0700 "$state"
 exec 9>"$state/run.lock"
 flock -n 9 || die "A rebuild is already running."
 while read -r vmid name order <&3; do
     if [ -e "/etc/pve/qemu-server/$vmid.conf" ] || [ -e "/etc/pve/lxc/$vmid.conf" ]; then
+        [ -s "$state/config/secrets.yaml" ] && [ -f "$state/$vmid.owned" ] ||
+            die "VM $vmid has no matching Talos provisioning state."
         config=$(qm config "$vmid" --current 1)
-        if ! grep -Fxq "name: $name" <<< "$config" ||
-            ! grep -Fxq 'tags: cloudlab-rebuild' <<< "$config" ||
+        if ! grep -Fqi "net0: virtio=$(mac 0 "$vmid"),bridge=vmbr0" <<< "$config" ||
+            ! grep -Fqi "net1: virtio=$(mac 1 "$vmid"),bridge=vmbr1" <<< "$config" ||
+            ! grep -Fxq "name: $name" <<< "$config" ||
+            ! grep -Fxq 'tags: cloudlab-talos' <<< "$config" ||
             ! grep -Eq "^scsi1: local-zfs:.*,serial=LABDATA$vmid(,|$)" <<< "$config"; then
             die "VM $vmid already exists outside this rebuild or its data disk has drifted."
         fi
     fi
 done 3< "$inventory"
 
-for tool in curl jq restic ssh ssh-keygen python3; do
+for tool in curl jq restic python3 genisoimage xz python-yaml; do
+    if [ "$tool" = python-yaml ]; then
+        if python3 -c 'import yaml' >/dev/null 2>&1; then continue; fi
+    fi
     if ! command -v "$tool" >/dev/null; then
         debian_sources=/etc/apt/sources.list.d/debian.sources
         [ -s "$debian_sources" ] || die "Configure the Debian base package sources before rebuilding."
         apt_options=(-o "Dir::Etc::sourcelist=$debian_sources" -o 'Dir::Etc::sourceparts=-')
         apt-get "${apt_options[@]}" update
         DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y \
-            ca-certificates curl jq openssh-client python3 restic
+            ca-certificates curl jq genisoimage python3 python3-yaml restic xz-utils
         break
     fi
 done
@@ -106,16 +110,15 @@ done
 install -d -m 0700 "$state/artifacts" "$state/restore"
 backup_id=$(python3 "$rebuild/recovery.py" prepare "$seed" "$state/restore" "$snapshot")
 printf 'Selected COS snapshot %s\n' "$backup_id"
-if [ "$stage" = all ] || [ "$stage" = infrastructure ]; then
 while read -r checksum file url; do
     target=$state/artifacts/$file
     if ! printf '%s  %s\n' "$checksum" "$target" | sha256sum --check --status; then
+        [ "$stage" = all ] || [ "$stage" = infrastructure ] || die "Run infrastructure to retrieve $file."
         curl --fail --location --retry 2 --connect-timeout 15 --max-time 1800 "$url" -o "$target.incoming"
         printf '%s  %s\n' "$checksum" "$target.incoming" | sha256sum --check --status
         mv "$target.incoming" "$target"
     fi
 done < "$rebuild/artifacts.tsv"
-fi
 
 if ! ip link show vmbr1 >/dev/null 2>&1; then
     [ ! -e /etc/network/interfaces.new ] || die "Resolve pending PVE network changes before creating vmbr1."
@@ -128,19 +131,47 @@ pvesh get /nodes/pve/network/vmbr1 --output-format json | jq -e '
     .type == "bridge" and ((.bridge_ports // "none") == "none" or .bridge_ports == "")
     and (.gateway // "") == ""' >/dev/null || die "vmbr1 must have no physical bridge port or gateway."
 
-[ -f "$state/guest-key" ] || ssh-keygen -q -t ed25519 -N '' -f "$state/guest-key"
-{ cat "$state/guest-key.pub"; printf '\n'; cat "$seed/ssh.pub"; } > "$state/authorized.pub"
-ssh_options=(-i "$state/guest-key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new
-             -o "UserKnownHostsFile=$state/known_hosts" -o ConnectTimeout=5 -o ServerAliveInterval=15)
-guest() {
-    local vmid=$1 command
-    shift
-    printf -v command '%q ' "$@"
-    # The local Bash escaping preserves argument boundaries on the guest.
-    # shellcheck disable=SC2029
-    ssh "${ssh_options[@]}" "ubuntu@$(guest_ip "$vmid")" "$command"
-}
-kube() { guest 100 sudo /usr/local/bin/k3s kubectl "$@"; }
+tools=$state/artifacts
+export PATH="$tools:$PATH" TALOSCONFIG="$state/config/talosconfig" KUBECONFIG="$state/kubeconfig"
+chmod 0700 "$tools/talosctl" "$tools/kubectl"
+tar -xzf "$tools/helm.tar.gz" -C "$tools" --strip-components=1 linux-amd64/helm
+chmod 0700 "$tools/helm"
+
+if [ "$stage" = all ] || [ "$stage" = infrastructure ]; then
+    python3 "$root/proxmox/talos/render.py" "$state/config"
+    iso_dir=/var/lib/vz/template/iso
+    install -d "$iso_dir"
+    while read -r vmid name order <&3; do
+        iso=cloudlab-talos-$vmid.iso
+        if [ ! -e "/etc/pve/qemu-server/$vmid.conf" ]; then
+            [ ! -f "$state/$vmid.owned" ] || die "VM $vmid disappeared. Refusing to replace an etcd member."
+            [ ! -e "$iso_dir/$iso" ] || die "Existing NoCloud media for $vmid. Check for an interrupted installation."
+            [ "$(pvesm path "local:iso/$iso")" = "$iso_dir/$iso" ] || die "Expected standard local ISO storage."
+            (cd "$state/config/$vmid" && genisoimage -quiet -o "$iso_dir/$iso" -V cidata -r -J user-data meta-data network-config)
+            chmod 0600 "$iso_dir/$iso"
+            xz -dc "$tools/nocloud.raw.xz" > "$state/nocloud.raw"
+            echo "CHANGED: provisioning $name"
+            qm create "$vmid" --name "$name" --tags cloudlab-talos --cores 4 --memory 8192 --balloon 0 \
+                --ostype l26 --cpu host --scsihw virtio-scsi-single --agent enabled=1 \
+                --scsi0 "local-zfs:0,import-from=$state/nocloud.raw,serial=LABOS$vmid" \
+                --scsi1 "local-zfs:200,serial=LABDATA$vmid" --ide2 "local:iso/$iso,media=cdrom" \
+                --boot order=scsi0 --net0 "virtio=$(mac 0 "$vmid"),bridge=vmbr0" \
+                --net1 "virtio=$(mac 1 "$vmid"),bridge=vmbr1"
+            rm "$state/nocloud.raw"
+            touch "$state/$vmid.owned"
+        fi
+        if ! qm config "$vmid" --current 1 | grep -E "^scsi0: .*size=32G(,|$)" >/dev/null; then
+            qm resize "$vmid" scsi0 32G
+        fi
+    done 3< "$inventory"
+    sh "$root/proxmox/pve/vm-autostart.sh" --apply
+    while read -r vmid name order <&3; do
+        if [ "$(qm status "$vmid")" != "status: running" ]; then qm start "$vmid"; fi
+    done 3< "$inventory"
+fi
+[ "$stage" != infrastructure ] || exit 0
+
+kube() { kubectl --kubeconfig "$state/kubeconfig" "$@"; }
 poll() {
     local attempts=$1 i
     shift
@@ -150,58 +181,42 @@ poll() {
     done
     die "Timed out waiting for $*"
 }
-while read -r vmid name order <&3; do
-    if [ ! -e "/etc/pve/qemu-server/$vmid.conf" ]; then
-        cpu=x86-64-v2-AES
-        [ "$vmid" != 101 ] || cpu=x86-64-v3
-        [ "$stage" = all ] || [ "$stage" = infrastructure ] || die "Missing VM $vmid."
-        echo "CHANGED: provisioning VM $vmid"
-        qm create "$vmid" --name "$name" --tags cloudlab-rebuild --cores 4 --memory 8192 --balloon 0 \
-            --ostype l26 --cpu "$cpu" --scsihw virtio-scsi-single \
-            --scsi0 "local-zfs:0,import-from=$state/artifacts/noble-server-cloudimg-amd64.img" \
-            --scsi1 "local-zfs:200,serial=LABDATA$vmid" --ide2 local-zfs:cloudinit --boot order=scsi0 \
-            --net0 virtio,bridge=vmbr0 --net1 virtio,bridge=vmbr1 \
-            --ipconfig0 ip=dhcp --ipconfig1 "ip=$(guest_ip "$vmid")/24" --ciuser ubuntu \
-            --sshkeys "$state/authorized.pub" --ciupgrade 0 --agent enabled=1
+talos() {
+    local ip=$1
+    shift
+    timeout 30 talosctl --endpoints "$ip" --nodes "$ip" "$@"
+}
+volume_ready() {
+    talos "$1" get volumestatus u-longhorn -o json | jq -e '.spec.phase == "ready"' >/dev/null
+}
+if [ "$stage" != recover ]; then
+    while read -r vmid name order <&3; do
+        ip=$(guest_ip "$vmid")
+        poll 60 talos "$ip" version
+        poll 48 volume_ready "$ip"
+    done 3< "$inventory"
+    if [ ! -f "$state/bootstrap-complete" ]; then
+        [ ! -e "$state/bootstrap-started" ] ||
+            die "Previous bootstrap outcome unknown. Check etcd membership before retrying."
+        touch "$state/bootstrap-started"
+        talos "$(guest_ip 100)" bootstrap
+        mv "$state/bootstrap-started" "$state/bootstrap-complete"
+        echo "CHANGED: bootstrapped etcd"
     fi
-    if ! qm config "$vmid" --current 1 | grep -E "^scsi0: .*size=32G(,|$)" >/dev/null; then
-        qm resize "$vmid" scsi0 32G
-    fi
-done 3< "$inventory"
-sh "$root/proxmox/pve/vm-autostart.sh" --apply
-while read -r vmid name order <&3; do
-    if [ "$(qm status "$vmid")" != "status: running" ]; then qm start "$vmid"; fi
-done 3< "$inventory"
-
-[ "$stage" != infrastructure ] || exit 0
-
-while read -r vmid name order <&3; do
-    poll 36 guest "$vmid" true
-    guest "$vmid" install -d -m 0700 /home/ubuntu/.cloudlab-rebuild
-    if guest "$vmid" sudo test -f /etc/systemd/system/k3s.service &&
-        guest "$vmid" sudo systemctl is-enabled --quiet k3s; then
-        guest "$vmid" sudo systemctl start k3s
-    else
-        [ "$stage" != recover ] || die "Missing k3s on $vmid."
-        echo "CHANGED: installing k3s on $vmid"
-        tar -cf - -C "$root/proxmox" host -C "$rebuild" guest.sh k3s.service \
-            -C "$state/artifacts" k3s k3s-airgap-images-amd64.tar.zst |
-            guest "$vmid" tar -xf - -C /home/ubuntu/.cloudlab-rebuild
-        if [ "$vmid" != 100 ]; then
-            guest 100 sudo cat /data/k3s/server/server/token |
-                guest "$vmid" sudo sh -ec 'umask 077; mkdir -p /etc/rancher/k3s; cat > /etc/rancher/k3s/join-token'
-        fi
-        guest "$vmid" sudo timeout 600 bash /home/ubuntu/.cloudlab-rebuild/guest.sh "$vmid" "$(guest_ip "$vmid")"
-    fi
-    if [ "$vmid" = 100 ]; then poll 36 kube --request-timeout=4s get --raw=/readyz; fi
-done 3< "$inventory"
-
+    poll 48 talos "$(guest_ip 100)" kubeconfig "$state/kubeconfig" --merge=false --force
+    poll 60 kube --request-timeout=5s get --raw=/readyz
+    helm upgrade --install cilium "$tools/cilium.tgz" -n kube-system \
+        -f "$root/proxmox/talos/cilium.yaml" --wait --timeout 15m
+    kube -n kube-system rollout status daemonset/cilium --timeout=480s
+    kube -n kube-system rollout status deployment/hubble-relay --timeout=300s
+fi
+[ -s "$state/kubeconfig" ] || die "Bootstrap Talos first."
 while read -r vmid name order <&3; do
     kube wait --for=create "node/$name" --timeout=180s
     kube wait --for=condition=Ready "node/$name" --timeout=180s
+    [ "$(kube get node "$name" -o 'jsonpath={.status.addresses[?(@.type=="InternalIP")].address}')" = "$(guest_ip "$vmid")" ] ||
+        die "$name has the wrong Kubernetes IP"
 done 3< "$inventory"
-kube label node k8s-gitops-lab-101 lab.k8s-gitops/avx=true --overwrite
-
 [ "$stage" != bootstrap ] || exit 0
 
 # shellcheck source=proxmox/rebuild/cluster.sh

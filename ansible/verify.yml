@@ -6,12 +6,16 @@
   check_mode: false
   changed_when: false
 
-- name: Verify resources and disk identity before installing k3s
+- name: Verify resources and disk identity before etcd bootstrap
   vars:
     config: "{{ hardware.stdout | from_json }}"
   ansible.builtin.assert:
     that:
       - config.name == vm[1]
+      - config.tags == 'cloudlab-talos'
+      - "'serial=LABOS' ~ vm[0] in config.scsi0"
+      - "('02:29:23:30:00:0' ~ (vm[0] | int - 100)) in config.net0"
+      - "('02:29:23:30:01:0' ~ (vm[0] | int - 100)) in config.net1"
       - config.cores | int == 4
       - config.memory | int == 8192
       - config.balloon | int == 0
@@ -22,9 +26,8 @@
       - "'size=32G' in config.scsi0"
       - "'size=200G' in config.scsi1"
       - "'serial=LABDATA' ~ vm[0] in config.scsi1"
-- name: Wait for Cloud-Init SSH from the private bridge
+- name: Wait for the Talos API from the private bridge
   ansible.builtin.wait_for:
     host: "172.29.233.{{ vm[0] | int - 89 }}"
-    port: 22
-    search_regex: SSH
+    port: 50000
     timeout: 240

@@ -3,8 +3,11 @@ kind: Service
 metadata:
   name: lab-tls
   namespace: proxmox-lab
+  labels:
+    cloudlab.fullstackjam.com/ingress: private
 spec:
-  type: NodePort
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
   selector:
     app.kubernetes.io/instance: traefik-proxmox-lab
     app.kubernetes.io/name: traefik
