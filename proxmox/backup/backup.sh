@@ -2,14 +2,17 @@
 set -euo pipefail
 umask 077
 : "${RESTIC_REPOSITORY:?}" "${RESTIC_PASSWORD:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
-export AWS_DEFAULT_REGION=na-ashburn RESTIC_CACHE_DIR=/data/backup-cache
-kube=(kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml -n cloudlab-lab)
-exec 9>/data/cloudlab-backup.lock
+state=/var/lib/cloudlab-talos
+export AWS_DEFAULT_REGION=na-ashburn RESTIC_CACHE_DIR=$state/backup-cache
+kube=("$state/artifacts/kubectl" --kubeconfig "$state/kubeconfig" -n cloudlab-lab)
+exec 9>"$state/backup.lock"
 flock -n 9 || exit 1
-stage=$(mktemp -d /data/cloudlab-backup.XXXXXX)
+stage=$(mktemp -d "$state/cloudlab-backup.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-raw=$(mktemp /tmp/cloudlab-kuma.XXXXXX)
+raw=$(mktemp "$state/cloudlab-kuma.XXXXXX")
 trap 'rm -rf "$stage"; rm -f "$raw"' EXIT
+"${kube[@]}" rollout status deployment/uptime-kuma --timeout=300s
+"${kube[@]}" rollout status statefulset/health-auto-export-mongo --timeout=300s
 
 "${kube[@]}" exec deployment/uptime-kuma -- node --no-warnings -e '
 const { backup, DatabaseSync } = require("node:sqlite");

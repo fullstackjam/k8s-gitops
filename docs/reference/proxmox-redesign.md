@@ -14,3 +14,11 @@ was powered off. n8n subsequently started with fresh storage and no imported dat
 
 See the [migration record](https://github.com/fullstackjam/k8s-gitops/blob/HEAD/proxmox/cloudlab-migration.md)
 for backup snapshot IDs and cutover verification.
+
+## Replacement target
+
+The next installation uses three Talos control-plane guests, Cilium with
+Hubble and a private API VIP. The new workflow targets fresh PVE hosts.
+The k3s source branch and cluster stay independent. Follow the
+[operator guide](https://github.com/fullstackjam/k8s-gitops/blob/HEAD/ansible/README.md)
+before attempting a replacement.

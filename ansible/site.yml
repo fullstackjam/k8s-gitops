@@ -47,7 +47,7 @@
         for id in 100 101 102; do
           test ! -e "/etc/pve/lxc/$id.conf"
           if test -e "/etc/pve/qemu-server/$id.conf"; then
-            qm config "$id" --current 1 | grep -Fx 'tags: cloudlab-rebuild'
+            qm config "$id" --current 1 | grep -Fx 'tags: cloudlab-talos'
           fi
         done
         ip link show vmbr0

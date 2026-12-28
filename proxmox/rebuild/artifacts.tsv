@@ -1,4 +1,6 @@
-8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757 noble-server-cloudimg-amd64.img https://cloud-images.ubuntu.com/noble/20261215/noble-server-cloudimg-amd64.img
-441bc6a6df0a6a6dae20a7519ac574b4c460676c5e910bdfe4e4218c74e33d24 k3s https://github.com/k3s-io/k3s/releases/download/v1.35.12%2Bk3s1/k3s
-f4d8b877350eac327e5851826317efc9e884339d558bc842d28a112f4230b3e6 k3s-airgap-images-amd64.tar.zst https://github.com/k3s-io/k3s/releases/download/v1.35.12%2Bk3s1/k3s-airgap-images-amd64.tar.zst
 428a968ef6b2bcb3c2b9b99ec03add8cf2384374c2df3fedb2e8c32e3c8fc374 install.yaml https://github.com/fluxcd/flux2/releases/download/v2.10.2/install.yaml
+08a909d44f01b9e808734cef4d06c8968b98c4518af2a26f98bcbd21c7e112f8 talosctl https://github.com/siderolabs/talos/releases/download/v1.14.9/talosctl-linux-amd64
+d02f00c83f99be36f633baa739c72fce5e9d5d51cd712d92d62b4c24c7c35e26 nocloud.raw.xz https://factory.talos.dev/image/88d1f7a5c4f1d3aba7df787c448c1d3d008ed29cfb34af53fa0df4336a56040b/v1.14.9/nocloud-amd64.raw.xz
+8f92535a14b567adbda5b48f8192105ad42f53027d9b5f9edb869451809917e6 kubectl https://dl.k8s.io/release/v1.35.12/bin/linux/amd64/kubectl
+258e830a9e613c8a7a302d6059b4bb3b9758f2f3e1bb8ea0d707ce10a9a72fea helm.tar.gz https://get.helm.sh/helm-v3.20.2-linux-amd64.tar.gz
+f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a cilium.tgz https://helm.cilium.io/cilium-1.20.6.tgz

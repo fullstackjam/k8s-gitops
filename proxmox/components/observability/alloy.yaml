@@ -11,7 +11,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: alloy
-  namespace: cloudlab-lab
+  namespace: node-agents
 spec:
   releaseName: alloy
   interval: 30m
@@ -61,6 +61,6 @@ spec:
           }
           loki.write "local" {
             endpoint {
-              url = "http://loki:3100/loki/api/v1/push"
+              url = "http://loki.cloudlab-lab.svc:3100/loki/api/v1/push"
             }
           }

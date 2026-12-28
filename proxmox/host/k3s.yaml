@@ -1,5 +1,0 @@
-disable:
-  - traefik
-  - servicelb
-data-dir: /data/k3s/server
-default-local-storage-path: /data/k3s/storage

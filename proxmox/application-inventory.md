@@ -30,8 +30,9 @@ and operator steps see the [runbook](../ansible/README.md).
 
 | Group | Workloads |
 | --- | --- |
+| Cluster | Cilium, Hubble Relay, metrics-server and a kubelet serving certificate approver restricted to the three Talos identities. |
 | Controllers | cert-manager handles DNS-01, external-dns publishes labeled services, External Secrets projects OIDC keys. |
-| Maintenance | Kured has a Sunday window. Descheduler checks for duplicate stateless replicas in cloudlab-lab. |
+| Maintenance | Talos handles OS upgrades. Kured is excluded. Descheduler checks for duplicate stateless replicas in cloudlab-lab. |
 | Identity | Kanidm and Dex with a Grafana OIDC client. No global secret bundle. |
 | Logs | Single-binary Loki on 10 GiB Longhorn storage with 72-hour retention. Alloy collects local container logs on each node. |
 | Tools | Excalidraw, OpenSpeedTest and authenticated ntfy with an Alertmanager webhook. |

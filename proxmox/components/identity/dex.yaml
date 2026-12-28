@@ -13,7 +13,7 @@ data:
           config:
             clientID: dex
             clientSecret: $KANIDM_CLIENT_SECRET
-            redirectURI: https://dex.lab.fullstackjam.com:30443/callback
+            redirectURI: https://dex.lab.fullstackjam.com/callback
             issuer: https://auth.lab.fullstackjam.com:30444/oauth2/openid/dex
             enablePKCE: true
             scopes: [openid, profile, email, groups]
@@ -57,7 +57,7 @@ spec:
       enabled: false
     fullnameOverride: dex
     config:
-      issuer: https://dex.lab.fullstackjam.com:30443
+      issuer: https://dex.lab.fullstackjam.com
       storage:
         type: kubernetes
         config:

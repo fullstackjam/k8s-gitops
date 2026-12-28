@@ -1,0 +1,44 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kubelet-csr-approver
+  namespace: flux-system
+spec:
+  interval: 6h
+  url: https://postfinance.github.io/kubelet-csr-approver
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kubelet-csr-approver
+  namespace: kube-system
+spec:
+  releaseName: kubelet-csr-approver
+  interval: 30m
+  timeout: 12m
+  chart:
+    spec:
+      chart: kubelet-csr-approver
+      version: "1.2.16"
+      sourceRef:
+        kind: HelmRepository
+        name: kubelet-csr-approver
+        namespace: flux-system
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+            patch: |
+              - op: add
+                path: /spec/template/spec/hostAliases
+                value:
+                  - {ip: 172.29.233.11, hostnames: [talos-100]}
+                  - {ip: 172.29.233.12, hostnames: [talos-101]}
+                  - {ip: 172.29.233.13, hostnames: [talos-102]}
+  values:
+    replicas: 1
+    providerRegex: "^talos-10[012]$"
+    providerIpPrefixes: [172.29.233.11/32, 172.29.233.12/32, 172.29.233.13/32]
+    ignoreNonSystemNode: true
+    skipDenyStep: true

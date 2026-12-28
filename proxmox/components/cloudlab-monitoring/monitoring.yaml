@@ -18,6 +18,10 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    prometheus-node-exporter:
+      namespaceOverride: node-agents
+    kubeProxy:
+      enabled: false
     additionalPrometheusRulesMap:
       cloudlab-storage:
         groups:
@@ -26,14 +30,14 @@ spec:
               - alert: CloudLabDataDiskUsageHigh
                 expr: |
                   100 * (1 -
-                    node_filesystem_avail_bytes{mountpoint="/data",fstype="ext4"}
-                    / node_filesystem_size_bytes{mountpoint="/data",fstype="ext4"}
+                    node_filesystem_avail_bytes{mountpoint="/var/mnt/longhorn",fstype="xfs"}
+                    / node_filesystem_size_bytes{mountpoint="/var/mnt/longhorn",fstype="xfs"}
                   ) > 80
                 for: 10m
                 labels:
                   severity: warning
                 annotations:
-                  summary: CloudLab /data usage exceeded 80% for ten minutes
+                  summary: CloudLab Longhorn disk usage exceeded 80% for ten minutes
     defaultRules:
       rules:
         kubeControllerManager: false
@@ -219,9 +223,9 @@ spec:
           client_id: grafana-sso
           scopes: openid profile email
           use_pkce: true
-          auth_url: https://dex.lab.fullstackjam.com:30443/auth
-          token_url: https://dex.lab.fullstackjam.com:30443/token
-          api_url: https://dex.lab.fullstackjam.com:30443/userinfo
+          auth_url: https://dex.lab.fullstackjam.com/auth
+          token_url: https://dex.lab.fullstackjam.com/token
+          api_url: https://dex.lab.fullstackjam.com/userinfo
         server:
           root_url: https://grafana.fullstackjam.com/
       deploymentStrategy:

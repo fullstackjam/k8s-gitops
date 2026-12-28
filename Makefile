@@ -45,7 +45,7 @@ validate:
 	terraform -chdir=external init -backend=false -input=false
 	terraform -chdir=external validate
 	terraform -chdir=external test
-	shellcheck -x scripts/smoke.sh scripts/validate-proxmox.sh proxmox/rebuild/up.sh proxmox/rebuild/guest.sh
+	shellcheck -x scripts/smoke.sh scripts/validate-proxmox.sh proxmox/rebuild/up.sh proxmox/backup/backup.sh
 	ansible-playbook -i localhost, ansible/site.yml --syntax-check
 	$(MAKE) preview
 	python3 -m unittest discover -s test

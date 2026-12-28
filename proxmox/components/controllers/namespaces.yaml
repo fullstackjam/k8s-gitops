@@ -17,3 +17,10 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: identity-inputs
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: node-agents
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

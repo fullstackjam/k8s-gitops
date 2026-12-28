@@ -176,6 +176,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
+    - name: proxmox-controllers
     - name: proxmox-storage
     - name: proxmox-cloudlab-apps
   interval: 5m

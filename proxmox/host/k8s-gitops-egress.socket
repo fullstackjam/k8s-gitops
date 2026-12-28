@@ -1,9 +1,0 @@
-[Unit]
-Description=Lab pod access to the SSH-forwarded outbound proxy
-
-[Socket]
-ListenStream=10.42.0.1:17898
-FreeBind=yes
-
-[Install]
-WantedBy=multi-user.target
