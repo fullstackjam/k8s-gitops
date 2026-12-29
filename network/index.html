@@ -1,0 +1,1100 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://k8s-gitops.fullstackjam.com/network/">
+      
+      
+        <link rel="prev" href="../recovery/">
+      
+      
+        <link rel="next" href="../install/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>R28S and Proxmox - k8s-gitops</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#r28s-and-proxmox" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="k8s-gitops" class="md-header__button md-logo" aria-label="k8s-gitops" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            k8s-gitops
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              R28S and Proxmox
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/fullstackjam/k8s-gitops" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="k8s-gitops" class="md-nav__button md-logo" aria-label="k8s-gitops" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    k8s-gitops
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/fullstackjam/k8s-gitops" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operator checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prepare
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Prepare
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prepare/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workstation and credentials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backups and rollback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rebuild
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Rebuild
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R28S and Proxmox
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    R28S and Proxmox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#configure-the-router-before-installing-guests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure the router before installing guests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#confirm-the-dns-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Confirm the DNS answers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-pve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install PVE
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authorize-the-workstation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authorize the workstation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#automatic-host-preparation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automatic host preparation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Automatic host preparation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#host-diagnostics-and-ssh-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host diagnostics and SSH protection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#guest-connectivity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guest connectivity
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install and activate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services and owners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshoot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagnose a failure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/proxmox-redesign/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#configure-the-router-before-installing-guests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure the router before installing guests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#confirm-the-dns-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Confirm the DNS answers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-pve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install PVE
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#authorize-the-workstation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authorize the workstation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#automatic-host-preparation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automatic host preparation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Automatic host preparation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#host-diagnostics-and-ssh-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host diagnostics and SSH protection
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#guest-connectivity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guest connectivity
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="r28s-and-proxmox">R28S and Proxmox</h1>
+<h2 id="configure-the-router-before-installing-guests">Configure the router before installing guests</h2>
+<p>Save the old router configuration and ISP settings. Keep a wired management
+client available. Set WAN authentication and any provider VLAN on the R28S.
+Use one DHCP server on the LAN. If the old router remains as an AP, disable
+its DHCP server and give it a different management address.</p>
+<p>Set the R28S LAN to 192.168.2.1/24 and advertise it as gateway and DNS.
+Run <code>make router</code> locally. It prints dnsmasq directives without contacting the
+router. Use the firmware's DHCP and local DNS UI or merge the directives
+into its supported configuration. Replace overlapping pools. Avoid adding a
+second range to a firmware-generated DHCP configuration.</p>
+<table>
+<thead>
+<tr>
+<th>Device</th>
+<th>MAC on vmbr0</th>
+<th>LAN address</th>
+<th>Private address</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PVE</td>
+<td>Physical uplink</td>
+<td>192.168.2.10 static</td>
+<td>172.29.233.1</td>
+</tr>
+<tr>
+<td>talos-100</td>
+<td>02:29:23:30:00:00</td>
+<td>192.168.2.100</td>
+<td>172.29.233.11</td>
+</tr>
+<tr>
+<td>talos-101</td>
+<td>02:29:23:30:00:01</td>
+<td>192.168.2.101</td>
+<td>172.29.233.12</td>
+</tr>
+<tr>
+<td>talos-102</td>
+<td>02:29:23:30:00:02</td>
+<td>192.168.2.102</td>
+<td>172.29.233.13</td>
+</tr>
+<tr>
+<td>Traefik</td>
+<td>Cilium L2 announcement</td>
+<td>192.168.2.200</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Kubernetes API</td>
+<td>Private control-plane VIP</td>
+<td>—</td>
+<td>172.29.233.10</td>
+</tr>
+</tbody>
+</table>
+<p>Use .120 through .199 for dynamic leases. Reserve the three node MACs even
+before they appear online. Leave .200 free of static hosts and DHCP leases.
+Check that the firmware permits reservations outside its dynamic pool.
+If it does not, configure explicit exclusions and reservations in its supported UI.</p>
+<h2 id="confirm-the-dns-answers">Confirm the DNS answers</h2>
+<p>Renew the workstation lease. Check the resolver used by the client, including
+any VPN, DNS filtering or browser overrides. Run this on the workstation.</p>
+<pre><code class="language-sh">python3 - &lt;&lt;'PY'
+import socket
+for name in (&quot;draw&quot;, &quot;speedtest&quot;, &quot;ntfy&quot;, &quot;dex&quot;, &quot;auth&quot;):
+    host = name + &quot;.lab.fullstackjam.com&quot;
+    ip = socket.gethostbyname(host)
+    print(host, ip)
+    assert ip == (&quot;192.168.2.100&quot; if name == &quot;auth&quot; else &quot;192.168.2.200&quot;)
+PY
+</code></pre>
+<p>These answers should exist before the VMs start. HTTPS will work only after
+the applications, L2 announcements and certificates are ready. Kanidm uses
+port 30444 on .100. All other listed names use 443 on .200. Keep DNS-01
+challenges publicly resolvable. No WAN port forwards are required.</p>
+<h2 id="install-pve">Install PVE</h2>
+<ul>
+<li>Enable CPU virtualization and power restoration after AC loss in firmware.
+  Check AVX support for MongoDB. Confirm the disk serial and the
+  <a href="../recovery/">recovery decision</a> before selecting any install disk.</li>
+<li>Use a standalone x86-64 host with short name <code>pve</code>, for example
+  <code>pve.lab.fullstackjam.com</code>. Set vmbr0 to 192.168.2.10/24 and use
+  192.168.2.1 for DNS and gateway. Check local hostname resolution.</li>
+<li>Install PVE 9 on Debian 13 (Trixie). Select ZFS and verify active <code>local-zfs</code> VM storage plus <code>local</code> ISO
+  storage. Allow 696 GiB available for requested virtual disks and additional
+  ZFS, OS, temporary image and recovery workspace headroom.</li>
+<li>Leave VM and container IDs 100–102 free. Leave vmbr1 to Ansible.
+  Leave the installer APT sources unchanged and finish pending network changes.
+  No manual repository edits, disk merging or Ubuntu template are required.</li>
+</ul>
+<h2 id="authorize-the-workstation">Authorize the workstation</h2>
+<p>On the fresh PVE console, display the server's ED25519 host fingerprint.</p>
+<pre><code class="language-sh">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+</code></pre>
+<p>On the workstation, unlock the 1Password SSH agent. Verify that SSH uses
+that agent for the new address. Run the following in an interactive terminal.</p>
+<pre><code class="language-sh">export PVE_HOST=192.168.2.10
+make setup-ssh
+</code></pre>
+<p>Confirm the displayed <strong>operator key</strong> matches your 1Password key. If
+multiple keys are offered, select the exact fingerprint from the list with
+<code>make setup-ssh PVE_KEY_FINGERPRINT='SHA256:...'</code>. Compare the separate
+<strong>host fingerprint</strong> in the SSH prompt with the console before accepting.
+If the host key changed, stop and verify the reinstallation at the console.
+Only then remove the obsolete entry with <code>ssh-keygen -R "$PVE_HOST"</code> and
+repeat the command. Never accept an unexpected host key.</p>
+<p>Enter the PVE root password at the OpenSSH prompt if requested. Do not put
+it in Make variables or files. The command preserves existing authorized
+keys and verifies fresh public-key logins without SSH connection sharing.
+It does not change password authentication or the Talos guests.
+If the normal login fails with many identities, restrict the keys offered
+to this host in the SSH agent configuration and retry.</p>
+<pre><code class="language-sh">make doctor
+</code></pre>
+<h2 id="automatic-host-preparation">Automatic host preparation</h2>
+<p><code>make up</code> checks the PVE release, subscription status, bridges, VM ownership,
+ISO support and ZFS capacity before Terraform. It expects a standalone host
+without a subscription or Ceph. It refuses unfamiliar APT sources.</p>
+<p>After Terraform approval, Ansible stages the USTC mirrors for Debian,
+security updates and PVE no-subscription. It disables both enterprise feeds.
+All four indexes must pass APT signature checks before Ansible replaces
+source files. Keep HTTPS access to <code>mirrors.ustc.edu.cn</code> available.
+Timestamped backups sit next to the original files under
+<code>/etc/apt/sources.list.d/</code>. A failed refresh leaves those sources intact.
+Retry with the same revision after correcting network or clock problems.</p>
+<p>Ansible sets <code>Asia/Shanghai</code> and installs the rebuild tools. It preserves
+the installer bridge and ZFS pools, without a full upgrade or reboot.
+The Talos image includes the QEMU guest agent. No host guest agent,
+privileged monitoring binary or third-party web UI patch is required.</p>
+<h3 id="host-diagnostics-and-ssh-protection">Host diagnostics and SSH protection</h3>
+<p>Ansible installs <code>linux-cpupower</code> (including <code>turbostat</code>), <code>lm-sensors</code>
+and <code>smartmontools</code>. It loads <code>msr</code> immediately and at boot. Use the
+PVE console as root to check the available hardware readings.</p>
+<pre><code class="language-sh">cpupower frequency-info
+turbostat --quiet --interval 1 --num_iterations 1
+sensors
+smartctl --scan
+fail2ban-client status sshd
+</code></pre>
+<p>The Fail2ban SSH jail reads the system journal. Five failures from one
+address within ten minutes trigger a ten-minute ban on TCP port 22 via
+nftables. SSH authentication settings and firewall defaults stay unchanged.
+If locked out, verify the source IP at the PVE console before using
+<code>fail2ban-client set sshd unbanip &lt;verified-IP&gt;</code>. This jail does not
+protect the web UI on port 8006.</p>
+<h2 id="guest-connectivity">Guest connectivity</h2>
+<p>Allow DNS and clock synchronization from each guest. This Talos image
+requests time.cloudflare.com. Check NTS key establishment (TCP 4460) and
+NTP (UDP 123) on the guest network. The rebuild waits for synchronized time
+on all three nodes before marking etcd bootstrap started.</p>
+<p>The guests need outbound access to image registries, GitHub and release
+assets, Talos Image Factory, package and Helm sources, COS and Cloudflare.
+Test these paths from the server network. A proxy on the Mac covers only the Mac.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

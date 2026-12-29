@@ -1,3 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/install/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/network/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/prepare/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/recovery/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/services/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/troubleshoot/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
+    <url>
+         <loc>https://k8s-gitops.fullstackjam.com/reference/proxmox-redesign/</loc>
+         <lastmod>1980-01-01</lastmod>
+    </url>
 </urlset>
