@@ -25,6 +25,9 @@ restores data. The public Tunnel and scheduled backups stay off by default.
 | Bootstrap | Check Talos API, both addresses, clock sync and XFS on virtio0, initialize etcd once, install Cilium and Hubble |
 | Recover | Prepare Longhorn and Secrets, restore MongoDB and Kuma, check authenticated Health reads and reconcile Flux |
 
+The final Ansible task initializes [Kanidm and Dex](services.md#kanidm-accounts-and-dex).
+Have write access to 1Password Dev available before starting.
+
 Flux is initially pinned to the installation commit. After recovery it follows
 the selected branch. Never merge or redirect that branch during the outage.
 

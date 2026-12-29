@@ -23,8 +23,21 @@ apply_secrets() {
 }
 apply_secrets
 kube apply -f - < "$components/controllers/namespaces.yaml"
-kube apply --server-side --field-manager=cloudlab-rebuild -f - < "$seed/platform.json" >/dev/null 2>&1 ||
+# Preserve an enrolled client on subsequent runs, including activation.
+clients=$(kube -n identity-inputs get secret clients --ignore-not-found -o json)
+if [ -n "$clients" ]; then
+    jq --slurpfile prior <(printf '%s' "$clients") '
+        (.items[] | select(.metadata.namespace == "identity-inputs" and .metadata.name == "clients").data)
+        |= (. + ($prior[0].data | {kanidm, enrollment}))' "$seed/platform.json"
+else
+    # An old vault reference cannot enroll a client in a new identity database.
+    jq '(.items[] | select(.metadata.namespace == "identity-inputs" and .metadata.name == "clients").data)
+        |= (. + {kanidm: ("unenrolled" | @base64),
+                  enrollment: ({config: {enablePasswordDB: true, connectors: []}} | tojson | @base64)})' \
+        "$seed/platform.json"
+fi | kube apply --server-side --field-manager=cloudlab-rebuild -f - >/dev/null 2>&1 ||
     die "Failed to install platform credentials."
+unset clients
 restored=$(kube -n cloudlab-lab get configmap cos-recovery --ignore-not-found -o 'jsonpath={.data.snapshot}')
 if [ -n "$restored" ]; then
     [ "$restored" = "$backup_id" ] || die "The cluster already restored a different COS snapshot."
@@ -37,6 +50,13 @@ else
     echo "CHANGED: restoring COS snapshot"
     kube apply -f - < "$components/storage/longhorn.yaml"
     kube -n longhorn-system wait --for=condition=Ready helmrelease/longhorn --timeout=900s
+    # Only a newly created empty claim may authorize first-time administrator recovery.
+    if [ -z "$(kube -n cloudlab-lab get pvc kanidm --ignore-not-found -o name)" ]; then
+        uid=$(awk 'BEGIN {RS="\n---\n"; ORS="\n"} /^apiVersion: v1\nkind: PersistentVolumeClaim\n/ {print}' \
+            "$components/identity/kanidm.yaml" | kube create -f - -o jsonpath='{.metadata.uid}')
+        [ -n "$uid" ] || die "Missing Kanidm claim identity."
+        kube -n cloudlab-lab create configmap kanidm-first-boot --from-literal="uid=$uid"
+    fi
     kube apply -f - < "$components/cloudlab-data/mongodb.yaml"
     kube -n cloudlab-lab rollout status statefulset/health-auto-export-mongo --timeout=420s
     # The password is expanded inside the MongoDB container.
