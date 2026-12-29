@@ -30,24 +30,19 @@ traffic from the internet. Public application routes use Cloudflare Tunnel.
 
 ## Private API access
 
-Verify SSH host identity on the PVE console. On the workstation, set
-PVE_HOST to the management address. Keep the first command open.
+Verify the PVE SSH fingerprint and use the dedicated operator forward.
 
 ```sh
-ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:16444:172.29.233.10:6443 root@"$PVE_HOST"
-```
-
-In another terminal use a separate kubeconfig. This leaves the k3s context
-and its port forward unchanged.
-
-```sh
-umask 077
-export KUBECONFIG="$HOME/.kube/cloudlab-talos.yaml"
-ssh root@"$PVE_HOST" cat /var/lib/cloudlab-talos/kubeconfig > "$KUBECONFIG"
-kubectl config set-cluster cloudlab --server=https://127.0.0.1:16444
+make kubeconfig
+export KUBECONFIG="${CLOUDLAB_HOME:-$HOME/.config/cloudlab}/talos.yaml"
 kubectl get nodes -o wide
-make smoke-test
+make verify
+make disconnect
+unset KUBECONFIG
 ```
+
+The wrapper uses 127.0.0.1:16444 for Talos. The old k3s source uses its own
+configuration and port 16443. Never substitute one for the other.
 
 ## Move to another LAN
 

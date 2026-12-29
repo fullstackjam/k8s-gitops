@@ -5,8 +5,7 @@ for read-only checks and maintenance. Scheduled backups run on the PVE host afte
 
 ## Secrets outside Git
 
-Provision these Kubernetes Secrets in `cloudlab-lab` using authorized
-credential storage before starting their consumers. Secret references are
+The rebuild restores the following Secrets in `cloudlab-lab` from the encrypted seed, except the connector which is restored in `infra` during activation. Secret references are
 declared in [the component manifests](components/).
 
 | Secret | Consumer and keys |
@@ -14,7 +13,7 @@ declared in [the component manifests](components/).
 | `health-auto-export` | Health Auto Export and MongoDB use `mongo-root-password`, `mongo-app-password`, `read-token`, and `write-token`. |
 | `grafana-admin` | Grafana uses `admin-user` and `admin-password`. |
 | `cloudlab-alertmanager` | Alertmanager uses the native `alertmanager.yaml` configuration. |
-| `cloudflared` | The connector uses the existing CloudLab Tunnel `token`. |
+| `infra/cloudflared` | The connector uses the existing CloudLab Tunnel `token`. |
 
 ## Private n8n setup
 

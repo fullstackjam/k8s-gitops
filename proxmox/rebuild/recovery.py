@@ -107,6 +107,8 @@ def prepare_snapshot(args):
     users = json.loads((seed / "kuma-users.json").read_text())
     env = backup_env(seed / "backup.env")
     restic = ["restic", "-o", "s3.bucket-lookup=dns"]
+    if args.read_only:
+        restic.append("--no-lock")
     def read(*arguments):
         return invoke(restic + list(arguments), env=env, stdout=subprocess.PIPE).stdout
     pin = work / "snapshot-id"
@@ -123,6 +125,8 @@ def prepare_snapshot(args):
             if len(matches) != 1:
                 raise ValueError("Snapshot prefix must identify exactly one COS snapshot")
             snapshot = matches[0]
+        if args.read_only:
+            print("COS snapshot time", next(i["time"] for i in snapshots if i["id"] == snapshot), flush=True)
         pin.write_text(snapshot + "\n")
     if not re.fullmatch(r"[0-9a-f]{64}", snapshot):
         raise ValueError("Invalid snapshot ID")
@@ -181,6 +185,7 @@ def main():
     stage.add_argument("seed", type=Path)
     stage.add_argument("workspace", type=Path)
     stage.add_argument("snapshot")
+    stage.add_argument("--read-only", action="store_true")
     stage.set_defaults(run=prepare_snapshot)
     secrets = modes.add_parser("secrets")
     secrets.add_argument("seed", type=Path)

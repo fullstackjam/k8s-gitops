@@ -13,14 +13,19 @@ region = "na-ashburn"
 The wrapper sets TF_BACKEND automatically. Provide TENCENTCLOUD_SECRET_ID
 and TENCENTCLOUD_SECRET_KEY via the operator credential store. The
 [native COS backend](https://developer.hashicorp.com/terraform/language/backend/cos)
-uses server-side encryption and locking. Grant object access under
-`homelab/proxmox` and the documented tag permissions for the Terraform lock.
+uses server-side encryption and locking. Grant bucket listing on the dedicated bucket and GetObject, PutObject and
+DeleteObject under `homelab/proxmox/*`. The backend lock also uses DescribeTags,
+CreateTag and DeleteTag. These tag permissions extend beyond the COS prefix.
+Protect the state identity accordingly.
 State contains the issued API tokens. Restrict state access independently
 from the application backup account.
 
 Set CLOUDFLARE_API_TOKEN, TF_VAR_account_id and TF_VAR_tunnel_id via the
-credential store. Use the current CloudLab UUID, a user token authorized
-to manage API tokens and the relevant Tunnel and zone resources. Run
+credential store. The default provider reads the Tunnel and the selected
+zone and DNS records. TF_VAR_token_provisioner is a separate sensitive,
+ephemeral variable for the aliased account token provider. Only the permissions
+module and the two cloudflare_account_token resources use this provider.
+Protect the provisioner as a privileged operator credential. Run
 `make plan` from the repository root. Check for the import of
 `<account_id>/<tunnel_id>`, five read-only DNS checks and two new
 zone-limited API tokens. Stop on any unexpected edit. Token values are available at

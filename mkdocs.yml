@@ -1,12 +1,26 @@
 site_name: Jam's CloudLab
 site_url: https://k8s-gitops.fullstackjam.com/
 repo_url: https://github.com/fullstackjam/k8s-gitops
-
 theme:
   name: material
   palette:
     primary: black
-
+  features:
+    - navigation.sections
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
 nav:
-  - Home: index.md
-  - Proxmox transition: reference/proxmox-redesign.md
+  - Operator checklist: index.md
+  - Prepare:
+      - Workstation and credentials: prepare.md
+      - Backups and rollback: recovery.md
+  - Rebuild:
+      - R28S and Proxmox: network.md
+      - Install and activate: install.md
+  - Operate:
+      - Services and owners: services.md
+      - Diagnose a failure: troubleshoot.md
+      - Architecture and history: reference/proxmox-redesign.md

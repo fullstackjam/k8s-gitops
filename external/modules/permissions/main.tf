@@ -5,9 +5,12 @@ terraform {
     }
   }
 }
-data "cloudflare_api_token_permission_groups_list" "groups" {}
+variable "account_id" { type = string }
+data "cloudflare_account_api_token_permission_groups_list" "groups" {
+  account_id = var.account_id
+}
 locals {
-  zone_permissions = { for p in data.cloudflare_api_token_permission_groups_list.groups.result :
+  zone_permissions = { for p in data.cloudflare_account_api_token_permission_groups_list.groups.result :
   p.name => p.id if contains(p.scopes, "com.cloudflare.api.account.zone") }
 }
 output "zone" {

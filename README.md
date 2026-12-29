@@ -5,14 +5,32 @@ The replacement target uses three Talos VMs with embedded etcd and Cilium. Flux 
 Traefik handles Gateway API routing, and Longhorn stores workload data on
 dedicated VM disks.
 
-## Start here
+## Rebuild checklist
 
-From the operator workstation, use the [Ansible and Terraform runbook](ansible/README.md).
-Check the private 1Password map with `make credentials` and run `make backup` before wiping
-the source. Review `make router` output. On a fresh host run `make doctor`,
-`make plan`, `make up` and `make verify`. Public activation is a separate step.
-The default `make` target is a **live rebuild**. `make validate` runs local checks.
-The current deployed branch is unchanged until a separate migration.
+**The current k3s deployment follows `redesign/proxmox`. Keep it separate.**
+Use this checkout only for a fresh Talos installation. Bare `make` runs live
+provisioning. Start with the [operator checklist](docs/index.md).
+
+| When | Read | Run from the workstation |
+| --- | --- | --- |
+| Before the outage | [Workstation and credentials](docs/prepare.md) | `make credentials`, `make preview`, `make validate` |
+| With an existing encrypted seed | [Recovery decisions](docs/recovery.md) | `make check-backup` reads COS without contacting the source cluster |
+| Before erasing the disk | [Final export](docs/recovery.md#final-export) | `make plan`, then `make backup` while the source is accessible. Preserve the snapshot ID |
+| Router and host setup | [R28S and PVE](docs/network.md) | `make router` prints the configuration. After installation use `make doctor` |
+| Fresh deployment | [Install and verify](docs/install.md) | `make plan`, `make up`, `make verify` |
+| After stopping old writers | [Activation](docs/install.md#activate-once) | `make activate OLD_OFFLINE=1` |
+| After cutover | [Application owners](docs/services.md) | Check alerts, SSO, fresh uploads and the first scheduled backup |
+
+If a step fails, see [troubleshooting](docs/troubleshoot.md) before retrying.
+For exact environment variables and reference names see the
+[Ansible runbook](ansible/README.md) and [Terraform ownership](external/README.md).
+
+### Keep an offline copy
+
+With MkDocs Material, PyYAML and Python Markdown available, run
+`make handbook`. Save `site/cloudlab.html` on the workstation before the
+network changes. It contains all eight pages, local navigation and print
+styles. It needs no web server or external assets.
 
 ## Architecture
 
@@ -25,9 +43,7 @@ The current deployed branch is unchanged until a separate migration.
 | Storage | Longhorn with one replica per volume. Kuma and MongoDB application backups go to Tencent COS via restic. |
 | Routing | LAN HTTPS through the Cilium VIP 192.168.2.200 and Traefik. HTTP diagnostics on port 30080. Public access through the CloudLab Cloudflare Tunnel. |
 
-The existing k3s Flux source stays on `redesign/proxmox`. This branch
-targets fresh PVE installations only. Never point the old cluster at this
-tree. The installation pins Talos v1.14.9, Kubernetes v1.35.12, Cilium
+The installation pins Talos v1.14.9, Kubernetes v1.35.12, Cilium
 1.20.6 with Hubble Relay and Flux v2.10.2.
 
 ## Rebuild CloudLab

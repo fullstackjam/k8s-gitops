@@ -28,3 +28,4 @@ kubeconfig
 refs.env
 *.agekey
 backup.env
+.terraform-validation/
