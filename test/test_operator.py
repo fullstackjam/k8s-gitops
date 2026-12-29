@@ -22,7 +22,8 @@ class Operator(unittest.TestCase):
             (self.home / name).symlink_to(shutil.which(name))
         (self.home / "python3").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
         (self.home / "python3").chmod(0o700)
-        shutil.copy(ROOT / "ansible/refs.env.example", self.home / "refs.env")
+        template = (ROOT / "ansible/refs.env.example").read_text()
+        (self.home / "refs.env").write_text(template.replace("op://VAULT/", "op://fixture/"))
         self.fake("op", """import os,sys
 assert sys.argv[1:3] == ['run','--']
 for k, v in os.environ.copy().items():
@@ -119,6 +120,10 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
             if args[:2] != tuple(cloudlab.RECOVERY):
                 return original(*args, **kwargs)
             if args[2] == "export":
+                from proxmox.rebuild.recovery import backup_env
+                parsed = backup_env(args[args.index("--backup-env") + 1])
+                for key in cloudlab.RESTIC:
+                    self.assertEqual(parsed[key], values[key])
                 args[-1].mkdir()
                 (args[-1] / "backup.env").write_text("mock")
             elif not valid:
@@ -161,3 +166,27 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
             with self.assertRaisesRegex(SystemExit, "Check LAN DNS"):
                 cloudlab.doctor()
             command.assert_not_called()
+
+    def test_reference_inventory_is_offline_and_redacted(self):
+        (self.home / "refs.env").write_text("AGE_IDENTITY=op://fixture/secret/private\n")
+        report = self.invoke("credentials")
+        self.assertIn("backup missing SOURCE_CONFIG", report)
+        self.assertNotIn("op://", report)
+        self.assertFalse(self.log.exists())
+
+    def test_reject_shared_state_key(self):
+        refs = self.home / "refs.env"
+        refs.write_text(refs.read_text().replace("ITEM/state-id", "COSITEM/access-key-id"))
+        self.invoke("plan", False)
+        self.assertFalse(self.log.exists())
+
+    def test_rebuild_does_not_require_cloudflare_or_source(self):
+        from scripts.cloudlab import STATE, PLATFORM
+        self.prepare_seed()
+        refs = self.home / "refs.env"
+        refs.write_text("".join(line for line in refs.read_text().splitlines(True)
+                                if line.partition("=")[0] in STATE + PLATFORM))
+        self.invoke("rebuild")
+        calls = self.log.read_text()
+        self.assertNotIn("terraform -chdir=external apply", calls)
+        self.assertIn("ansible-playbook -i 192.168.2.10, ansible/site.yml 0", calls)

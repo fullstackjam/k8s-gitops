@@ -5,7 +5,7 @@ export ACTIVATE ?= 0
 export PVE_HOST
 export OLD_OFFLINE
 export CLOUDLAB_HOME ?= $(HOME)/.config/cloudlab
-OPERATOR := up backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
+OPERATOR := credentials up backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
 .PHONY: $(OPERATOR) _preflight _init preview smoke-test validate
 $(OPERATOR):
 	@python3 scripts/cloudlab.py $@
