@@ -36,7 +36,7 @@ etcd snapshots and machine identity separate.
 | Generation | Status |
 | --- | --- |
 | Fedora, Kubespray, Argo CD and Rook Ceph | [Historical archive](https://github.com/fullstackjam/k8s-gitops/tree/archive/legacy-argocd) |
-| Tencent CloudLab | Original source retired. Never start it as a second writer |
+| Tencent Cloud host | Original source retired. Never start it as a second writer |
 | Proxmox k3s | [Existing deployment branch](https://github.com/fullstackjam/k8s-gitops/tree/redesign/proxmox). Use its own tools for maintenance |
 | Proxmox Talos | Fresh replacement workflow in this guide. No in-place conversion |
 

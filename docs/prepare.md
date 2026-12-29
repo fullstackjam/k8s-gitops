@@ -12,26 +12,30 @@ BRANCH to master. Never reuse the live k3s checkout.
 
 ```sh
 export BRANCH=redesign/proxmox-mainline
-git clone --branch "$BRANCH" https://github.com/fullstackjam/k8s-gitops.git cloudlab-talos
-cd cloudlab-talos
+git clone --branch "$BRANCH" https://github.com/fullstackjam/k8s-gitops.git k8s-gitops
+cd k8s-gitops
 nix develop
 ```
+
+`make config-home` prints the active configuration directory. New installations
+use `~/.config/k8s-gitops`. Existing installations keep their previous directory
+until the new one exists. Set `K8S_GITOPS_HOME` to select a directory explicitly.
 
 In the development shell, record the commit and check the working tree.
 
 ```sh
 git rev-parse HEAD
 git status --short
-export CLOUDLAB_HOME="$HOME/.config/cloudlab"
+export K8S_GITOPS_HOME="$(make -s config-home)"
 export PVE_HOST=192.168.2.10
-mkdir -p -m 700 "$CLOUDLAB_HOME"
+mkdir -p -m 700 "$K8S_GITOPS_HOME"
 make preview
 make router
 make validate
 make handbook
 ```
 
-Save `site/cloudlab.html` and the printed router settings on the workstation before disconnecting the old network.
+Save `site/k8s-gitops.html` and the printed router settings on the workstation before disconnecting the old network.
 
 The preview should list IDs 100–102. Validation uses mocked cloud providers
 and downloads public artifacts. Neither proves access to a real cluster.
@@ -41,7 +45,7 @@ with the published revision.
 ## Restore the reference map
 
 Copy the operator reference index from 1Password into
-`$CLOUDLAB_HOME/refs.env` with permissions 0600. For a new installation use
+`$K8S_GITOPS_HOME/refs.env` with permissions 0600. For a new installation use
 `ansible/refs.env.example` as the field list. Each line maps a variable to
 an `op://` reference using IDs. Never paste resolved values into this file.
 Run `make credentials`. It lists missing fields without reading the vault.
@@ -67,7 +71,7 @@ make plan
 ```
 
 This reads live cloud resources and initializes the backend. It may take
-a temporary state lock. On first adoption expect the existing CloudLab
+a temporary state lock. On first adoption expect the existing
 Tunnel to be imported and two zone-scoped DNS tokens to be created.
 Inspect all five proxied CNAME checks. Stop on any unexpected origin,
 update, replacement or deletion. On subsequent runs expect no changes

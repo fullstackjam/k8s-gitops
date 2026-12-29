@@ -1,4 +1,4 @@
-"""CloudLab Kanidm operator. Never print credentials or credential reset URLs."""
+"""k8s-gitops Kanidm operator. Never print credentials or credential reset URLs."""
 import base64
 import http.client
 import ipaddress
@@ -16,9 +16,9 @@ import time
 from urllib.parse import urlencode
 
 if __package__:
-    from . import cloudlab
+    from . import gitops
 else:
-    import cloudlab
+    import gitops
 
 HOST = "auth.lab.fullstackjam.com"
 ORIGIN = f"https://{HOST}:30444"
@@ -132,7 +132,7 @@ def register(call, title):
     if not dex:
         check(not lookup(title), "Dex credentials already exist for this volume. Check registration.")
         call("oauth2/_basic", {"attrs": {
-            "name": ["dex"], "displayname": ["CloudLab Dex"],
+            "name": ["dex"], "displayname": ["k8s-gitops Dex"],
             "oauth2_rs_origin_landing": ["https://grafana.fullstackjam.com/login/generic_oauth"],
             "oauth2_strict_redirect_uri": ["true"]}})
         dex = call("oauth2/dex")
@@ -140,7 +140,7 @@ def register(call, title):
     check(attrs.get("oauth2_strict_redirect_uri") == ["true"] and
           attrs.get("oauth2_allow_insecure_client_disable_pkce", ["false"]) == ["false"] and
           attrs.get("oauth2_rs_origin", []) in ([], [CALLBACK]) and
-          attrs.get("displayname") == ["CloudLab Dex"], "Unexpected existing Dex registration.")
+          attrs.get("displayname") in (["k8s-gitops Dex"], ["CloudLab Dex"]), "Unexpected existing Dex registration.")
     if not attrs.get("oauth2_rs_origin"):
         call("oauth2/dex/_attr/oauth2_rs_origin", [CALLBACK])
     maps = attrs.get("oauth2_rs_scope_map", [])
@@ -207,7 +207,7 @@ def person(call, action, name, display, email):
         check(existing, "No such person.")
     intent = call("person/" + name + "/_credential/_update_intent/900")
     check(intent.get("token"), "Kanidm returned no reset token.")
-    with tempfile.NamedTemporaryFile(mode="w", dir=cloudlab.HOME, prefix="kanidm-link-", delete=False) as f:
+    with tempfile.NamedTemporaryFile(mode="w", dir=gitops.HOME, prefix="kanidm-link-", delete=False) as f:
         f.write(ORIGIN + "/ui/reset?" + urlencode({"token": intent["token"]}) + "\n")
     print("Private setup link saved to", f.name, "(15 minutes). Remove after delivery.")
 
@@ -215,26 +215,27 @@ def person(call, action, name, display, email):
 def main(action):
     global CONFIG
     os.umask(0o077)
-    home = cloudlab.HOME
+    home = gitops.HOME
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     check(not home.is_relative_to(Path.cwd()) and home.stat().st_uid == os.getuid()
-          and not home.stat().st_mode & 0o077, "Use a private CLOUDLAB_HOME outside Git.")
+          and not home.stat().st_mode & 0o077, "Use a private K8S_GITOPS_HOME outside Git.")
     if os.environ.get("IDENTITY_KUBECONFIG"):
         CONFIG = Path(os.environ["IDENTITY_KUBECONFIG"]).resolve(strict=True)
     else:
-        cloudlab.main("kubeconfig", [])
-        CONFIG = cloudlab.CONFIG
+        gitops.main("kubeconfig", [])
+        CONFIG = gitops.CONFIG
     uid = obj(NS, "pvc", "kanidm")["metadata"]["uid"]
     check(uid, "Missing identity volume UID.")
     legacy = uid == os.environ.get("KANIDM_EXISTING_UID")
+    prefix = "CloudLab" if legacy else "k8s-gitops"
     suffix = "" if legacy else " " + uid
     api = Kanidm()
     init = action == "identity-init"
-    password = admin_password("CloudLab Kanidm idm_admin" + suffix, uid, init and not legacy)
+    password = admin_password(f"{prefix} Kanidm idm_admin" + suffix, uid, init and not legacy)
     api.login(password, action != "list-users")
     try:
         if init:
-            enroll(register(api.call, "CloudLab Kanidm Dex" + suffix))
+            enroll(register(api.call, f"{prefix} Kanidm Dex" + suffix))
         elif action == "list-users":
             for item in api.call("person"):
                 attrs = item["attrs"]

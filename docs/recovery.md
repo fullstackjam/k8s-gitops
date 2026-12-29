@@ -68,7 +68,7 @@ snapshot for the entire outage. The normal retention policy is 30 days.
 
 ## Wipe decision
 
-- [ ] The seed at `$CLOUDLAB_HOME/recovery-seed.age` has a second copy off the PVE host and workstation.
+- [ ] The seed at `$K8S_GITOPS_HOME/recovery-seed.age` has a second copy off the PVE host and workstation.
 - [ ] The matching age identity can be recovered independently and the COS snapshot is accessible.
 - [ ] Source writes are paused and any gap after the snapshot is recorded.
 - [ ] Required excluded volumes have separate copies.

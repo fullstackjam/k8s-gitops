@@ -4,16 +4,16 @@ export SNAPSHOT ?= latest
 export ACTIVATE ?= 0
 export PVE_HOST
 export OLD_OFFLINE
-export CLOUDLAB_HOME ?= $(HOME)/.config/cloudlab
+export K8S_GITOPS_HOME
 IDENTITY := identity-init onboard-user reset-password list-users
 .PHONY: $(IDENTITY)
 $(IDENTITY):
 	@python3 scripts/identity.py $@
 
-OPERATOR := credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
+OPERATOR := config-home credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
 .PHONY: $(OPERATOR) _preflight _init preview smoke-test validate
 $(OPERATOR):
-	@python3 scripts/cloudlab.py $@
+	@python3 scripts/gitops.py $@
 
 _preflight:
 	@test -n "$$PVE_HOST" && test -f "$$SEED" && test -f "$$SOPS_AGE_KEY_FILE" && test -n "$$SETTINGS" || { echo "See ansible/README.md for required inputs"; exit 1; }

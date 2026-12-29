@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up Proxmox CloudLab application data to COS
+Description=Back up Proxmox k8s-gitops application data to COS
 Wants=network-online.target
 After=network-online.target pve-guests.service
 RequiresMountsFor=/var/lib/cloudlab-talos

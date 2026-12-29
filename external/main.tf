@@ -15,7 +15,7 @@ variable "tunnel_id" {
   type = string
   validation {
     condition     = can(regex("^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$", var.tunnel_id))
-    error_message = "Supply the existing CloudLab tunnel UUID."
+    error_message = "Supply the existing Cloudflare Tunnel UUID."
   }
 }
 
@@ -36,7 +36,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "cloudlab" {
     prevent_destroy = true
     postcondition {
       condition     = self.id == var.tunnel_id
-      error_message = "Unexpected CloudLab tunnel identity."
+      error_message = "Unexpected Cloudflare Tunnel identity."
     }
   }
 }

@@ -1,4 +1,4 @@
-# CloudLab operations
+# k8s-gitops operations
 
 Use the kubeconfig and SSH forward from the [Proxmox guide](README.md)
 for read-only checks and maintenance. Scheduled backups run on the PVE host after activation.
@@ -13,7 +13,7 @@ declared in [the component manifests](components/).
 | `health-auto-export` | Health Auto Export and MongoDB use `mongo-root-password`, `mongo-app-password`, `read-token`, and `write-token`. |
 | `grafana-admin` | Grafana uses `admin-user` and `admin-password`. |
 | `cloudlab-alertmanager` | Alertmanager uses the native `alertmanager.yaml` configuration. |
-| `infra/cloudflared` | The connector uses the existing CloudLab Tunnel `token`. |
+| `infra/cloudflared` | The connector uses the existing Cloudflare Tunnel `token`. |
 
 ## Private n8n setup
 

@@ -1,4 +1,4 @@
-site_name: Jam's CloudLab
+site_name: k8s-gitops
 site_url: https://k8s-gitops.fullstackjam.com/
 repo_url: https://github.com/fullstackjam/k8s-gitops
 theme:

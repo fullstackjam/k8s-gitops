@@ -13,6 +13,7 @@ spec:
   template:
     metadata:
       labels:
+        app.kubernetes.io/part-of: k8s-gitops
         app: homepage
     spec:
       containers:
@@ -77,9 +78,9 @@ metadata:
   namespace: cloudlab-lab
 data:
   settings.yaml: |
-    title: Proxmox CloudLab
+    title: k8s-gitops
   services.yaml: |
-    - CloudLab:
+    - k8s-gitops:
         - Status:
             href: https://status.fullstackjam.com
         - Grafana:

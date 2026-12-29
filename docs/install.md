@@ -35,7 +35,7 @@ the selected branch. Never merge or redirect that branch during the outage.
 
 ```sh
 make verify
-export KUBECONFIG="$CLOUDLAB_HOME/talos.yaml"
+export KUBECONFIG="$K8S_GITOPS_HOME/talos.yaml"
 kubectl get nodes -o wide
 kubectl -n flux-system get gitrepository proxmox-lab
 kubectl -n cloudlab-lab get configmap cos-recovery -o jsonpath='{.data.snapshot}'

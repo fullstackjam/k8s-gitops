@@ -15,7 +15,7 @@ class Identity(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        home = patch.object(ident.cloudlab, "HOME", self.home)
+        home = patch.object(ident.gitops, "HOME", self.home)
         home.start()
         self.addCleanup(home.stop)
 
@@ -163,7 +163,7 @@ i.Kanidm = lambda: Mock(call=api)
 i.main(sys.argv[2])
 """)
         python.chmod(0o700)
-        env = {"CLOUDLAB_HOME": str(self.home), "IDENTITY_KUBECONFIG": str(kubeconfig),
+        env = {"K8S_GITOPS_HOME": str(self.home), "IDENTITY_KUBECONFIG": str(kubeconfig),
                "PATH": str(self.home) + os.pathsep + os.environ["PATH"]}
         for action, expected in [("list-users", "alex"), ("identity-init", "enrolled"),
                                  ("onboard-user", "Private setup link"), ("reset-password", "Private setup link")]:

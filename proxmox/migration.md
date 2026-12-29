@@ -1,11 +1,11 @@
-# Historical CloudLab migration to k3s
+# Historical migration to k3s
 
 For Talos use the [fresh PVE runbook](rebuild/README.md). This record describes the original cluster only.
 
-The source configuration is [CloudLab revision 325004f](https://github.com/fullstackjam/cloudlab/tree/325004f6de001a2ca37d306dd840bf5bbf363c17).
+The source configuration is [archived revision 325004f](https://github.com/fullstackjam/cloudlab/tree/325004f6de001a2ca37d306dd840bf5bbf363c17).
 The Proxmox preview uses the existing Traefik Gateway and the separate
 `cloudlab-lab` namespace. Gateway routes use `*.proxmox.home.arpa` on port
-30080. The existing CloudLab Tunnel serves the public hostnames through the
+30080. The existing Cloudflare Tunnel serves the public hostnames through the
 Proxmox connector after cutover. Preview routes remain available on port 30080.
 
 | Component | Proxmox migration |

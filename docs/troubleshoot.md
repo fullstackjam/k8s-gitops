@@ -10,7 +10,7 @@ kubeconfigs, backup contents and plan details before sharing diagnostics.
 | Missing reference | Run `make credentials`. Restore the complete private reference index. Check 1Password access separately |
 | Source API connection refused | Verify the original loopback port and source SSH forward. Do not point backup at the new API |
 | Existing seed cannot decrypt | Recover the matching age identity. Preserve the original ciphertext |
-| No matching COS snapshot | Check the repository, cloudlab host and tag, retention and snapshot ID. Stop before erasure |
+| No matching COS snapshot | Check the repository, backup host and tag, retention and snapshot ID. Stop before erasure |
 | State backend denied | Check dedicated state references, regional bucket name, listing permission, object prefix and tag lock access. Never substitute the backup user |
 | State locked | Find the active Terraform process and wait for it. Verify ownership before considering manual recovery |
 | Cloudflare permission error | Distinguish route discovery from the account token provisioner. Check account and zone ownership |

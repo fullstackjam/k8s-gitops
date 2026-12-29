@@ -1,4 +1,4 @@
-# Rebuild CloudLab on Proxmox
+# Rebuild k8s-gitops on Proxmox
 
 Use this checklist from the operator workstation. Open the matching documentation
 from the checkout you will deploy. The published site follows master.

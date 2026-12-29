@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository manages CloudLab on Proxmox. See [README.md](README.md) for
+This repository manages the k8s-gitops deployment on Proxmox. See [README.md](README.md) for
 the architecture, service inventory, and operating guides.
 
 ## Layout
@@ -12,7 +12,7 @@ the architecture, service inventory, and operating guides.
 | `proxmox/sync/` | Cluster Flux bootstrap objects |
 | `proxmox/cluster/` | Root Flux Kustomization and the component dependency graph |
 | `proxmox/components/` | Platform and application manifests |
-| `proxmox/rebuild/` | Fresh PVE host, guest, and CloudLab recovery entry point |
+| `proxmox/rebuild/` | Fresh PVE host, guest, and application recovery entry point |
 | `proxmox/pve/` | Proxmox host inventory and VM autostart policy |
 | `proxmox/talos/` | NoCloud machine configuration, extensions and Cilium |
 | `proxmox/backup/` | COS backup program and systemd units |

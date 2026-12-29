@@ -15,7 +15,7 @@ kube -n kube-system wait --for=condition=Ready helmrelease/kubelet-csr-approver 
 while read -r _ name _ <&3; do
     poll 36 kube get --raw "/api/v1/nodes/$name/proxy/healthz"
 done 3< "$inventory"
-kube apply -f - < "$components/cloudlab-apps/namespace.yaml"
+kube apply -f - < "$components/apps/namespace.yaml"
 apply_secrets() {
     python3 "$rebuild/recovery.py" secrets "$seed" "$@" |
         kube apply --server-side --field-manager=cloudlab-rebuild -f - >/dev/null 2>&1 ||
@@ -57,7 +57,7 @@ else
         [ -n "$uid" ] || die "Missing Kanidm claim identity."
         kube -n cloudlab-lab create configmap kanidm-first-boot --from-literal="uid=$uid"
     fi
-    kube apply -f - < "$components/cloudlab-data/mongodb.yaml"
+    kube apply -f - < "$components/data/mongodb.yaml"
     kube -n cloudlab-lab rollout status statefulset/health-auto-export-mongo --timeout=420s
     # The password is expanded inside the MongoDB container.
     # shellcheck disable=SC2016
@@ -74,7 +74,7 @@ else
     '
 
     awk 'BEGIN {RS="\n---\n"; ORS="\n"} /^apiVersion: v1\nkind: PersistentVolumeClaim\n/ {print}' \
-        "$components/cloudlab-data/uptime-kuma.yaml" | kube apply -f -
+        "$components/data/uptime-kuma.yaml" | kube apply -f -
     kube apply -f - <<'YAML'
 apiVersion: v1
 kind: Pod

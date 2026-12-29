@@ -1,4 +1,4 @@
-# CloudLab application decisions
+# k8s-gitops application decisions
 
 This is the target inventory for three 8 GiB guests. Only selected
 workloads belong in the Flux tree. There is no optional application catalog.
