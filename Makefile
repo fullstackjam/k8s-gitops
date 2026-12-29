@@ -5,6 +5,11 @@ export ACTIVATE ?= 0
 export PVE_HOST
 export OLD_OFFLINE
 export CLOUDLAB_HOME ?= $(HOME)/.config/cloudlab
+IDENTITY := identity-init onboard-user reset-password list-users
+.PHONY: $(IDENTITY)
+$(IDENTITY):
+	@python3 scripts/identity.py $@
+
 OPERATOR := credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
 .PHONY: $(OPERATOR) _preflight _init preview smoke-test validate
 $(OPERATOR):

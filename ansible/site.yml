@@ -131,3 +131,18 @@
         chdir: "{{ work }}"
         cmd: sh proxmox/pve/vm-autostart.sh
       changed_when: false
+
+    - name: Initialize the new Kanidm volume and reconcile the Dex client
+      ansible.builtin.command:
+        chdir: "{{ playbook_dir }}/.."
+        argv: [python3, scripts/identity.py, identity-init]
+      delegate_to: localhost
+      vars:
+        ansible_connection: local
+      environment:
+        PVE_HOST: "{{ inventory_hostname }}"
+        IDENTITY_KUBECONFIG: ""
+        KANIDM_EXISTING_UID: ""
+        KANIDM_IP: "192.168.2.100"
+      when: activate == '0'
+      no_log: true

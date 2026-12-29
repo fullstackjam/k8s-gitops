@@ -47,7 +47,7 @@ directory outside Git on encrypted storage. Do not pass secrets to Make.
 | CLOUDFLARE_API_TOKEN, TF_VAR_account_id, TF_VAR_tunnel_id | Read-only Tunnel, zone and DNS token and existing IDs per [external access](../external/README.md). |
 | TF_VAR_token_provisioner | Existing account token provisioner for the aliased provider. Keep separate from read-only access. |
 | GRAFANA_CLIENT, NTFY_PUBLISHER, NTFY_SUBSCRIBER | Three independent random passwords in 1Password. Use 32 URL-safe characters each. |
-| KANIDM_CLIENT | Optional Dex secret after enrollment. Omit for a fresh identity database. |
+| KANIDM_CLIENT | Legacy seed input. Leave unset for automatic enrollment. |
 
 The age key and source files live in a private temporary directory during use.
 Clean up any remnants after an abrupt interruption. A SOPS-encrypted settings
@@ -166,19 +166,23 @@ whoami against the local pod and enables the daily backup timer.
 
 ## Identity enrollment
 
-A fresh Kanidm database has no registered Dex client. Dex initially has an
-empty local password database and no gRPC management endpoint. Grafana
-keeps its administrator login and disables OAuth auto-registration.
-After initializing the Kanidm administrator privately, register a confidential
-OIDC client named `dex`, with PKCE, the exact redirect URI
-`https://dex.lab.fullstackjam.com/callback`, and a group scope map for
-openid, profile, email and groups. See the
-[Kanidm OAuth guide](https://kanidm.github.io/kanidm/master/integrations/oauth2.html).
-Store the issued client secret in 1Password and add its KANIDM_CLIENT reference. Run `make rebuild` on the same managed installation.
-External Secrets projects separate Dex and Grafana credentials. Flux picks
-up the Dex enrollment values on refresh. Verify a login with an existing
-Grafana account. For a clean database on another host, remove the stale
-KANIDM_CLIENT reference before starting and enroll again.
+The final workstation task in `make up` and `make rebuild` runs the
+[identity workflow](../docs/services.md#kanidm-accounts-and-dex).
+It needs read and create access to 1Password Dev. Run `make identity-init`
+to reconcile it separately. The installer marks a newly created empty claim
+with its UID in a single-use ConfigMap. Before first administrator recovery
+the operator checks that UID and consumes the marker. If recovery or vault
+creation fails, inspect Dev first. Never recreate the marker on a populated
+database. Missing credentials for an existing database require explicit
+administrator recovery. A rerun preserves the registered client, and a
+conflicting callback, group scope map or client secret stops enrollment.
+
+By default the commands use the dedicated Talos kubeconfig over the PVE
+SSH tunnel and verify the Kanidm TLS hostname on 192.168.2.100 port 30444.
+For a pre-existing installation, set `IDENTITY_KUBECONFIG` to a trusted
+dedicated kubeconfig and `KANIDM_IP` to its LAN node. Set `KANIDM_EXISTING_UID`
+only to the verified original claim UID to select the two legacy unsuffixed
+Dev items. Never carry this override to another installation.
 
 Only OIDC material belongs in `identity-inputs`. The store can read that
 namespace. No DNS, Tunnel or database keys belong there. Do not store

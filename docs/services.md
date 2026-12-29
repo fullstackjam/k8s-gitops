@@ -10,18 +10,43 @@
 | https://dex.lab.fullstackjam.com/.well-known/openid-configuration | Issuer matches the Dex hostname |
 | https://auth.lab.fullstackjam.com:30444/status | Kanidm responds over its own TLS endpoint |
 
-A reachable issuer does not imply working SSO. Initialize Kanidm privately
-and enroll a confidential client named `dex` with PKCE and the exact redirect
-URI `https://dex.lab.fullstackjam.com/callback`. Require S256 PKCE and map openid, profile, email
-and groups to the empty group `cloudlab_dex_users`. Keep membership empty
-until a specific user is approved. Store the client secret in 1Password
-and add the KANIDM_CLIENT reference only after registering the client on
-this instance. A fresh Kanidm database needs a new registration even if
-the old secret is still in the vault. Both the browser and the pods must
-resolve the issuer names. Verify the Grafana login redirects through Dex
-to Kanidm with S256 on both requests. Keep Grafana sign-up disabled.
-Run `make rebuild` on the same managed host. Confirm an existing Grafana user
-can sign in before relying on SSO. Preserve administrator access throughout.
+## Kanidm accounts and Dex
+
+`make up` and `make rebuild` run `make identity-init`'s enrollment routine
+after LAN recovery. A new volume starts with an empty access group.
+The operator creates two Login items in 1Password Dev, named
+`CloudLab Kanidm idm_admin <PVC UID>` and `CloudLab Kanidm Dex <PVC UID>`.
+Allow the operator to read and create these items. Only the Dex client
+secret goes to the cluster's identity store. Keep the admin item private.
+
+Run these commands from the operator workstation. The first command can
+also finish an interrupted enrollment after checking the vault.
+
+```sh
+make identity-init
+make list-users
+make onboard-user USERNAME=alex FULLNAME='Alex Lee' EMAIL=alex@example.org
+make reset-password USERNAME=alex
+```
+
+Onboarding creates a person, sets their email, adds them to
+`cloudlab_dex_users` and saves a private 15-minute setup link in
+`CLOUDLAB_HOME`. Deliver the link privately and delete the file.
+The reset command issues a new link for an existing person. It does not
+set a password. Repeating onboarding leaves an existing person unchanged.
+If a previous attempt stopped after creating a person, inspect membership
+before issuing a new link. Never use this command to grant existing users access.
+
+The confidential client uses S256 PKCE, the exact callback
+`https://dex.lab.fullstackjam.com/callback` and openid, profile, email and
+groups scopes. Grafana keeps local login and disables auto-registration.
+Arrange an existing Grafana account before testing a user's full sign-in.
+Verify both redirects and a successful return to Grafana from a LAN browser.
+Both browser and pods must resolve the issuer names. A working discovery
+endpoint alone does not verify login.
+
+A new database needs its own client and credentials. COS application exports
+do not restore Kanidm accounts or their passwords.
 
 ## Private n8n
 
