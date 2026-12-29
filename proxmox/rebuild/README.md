@@ -14,25 +14,9 @@ the data snapshots. The seed supplies the SSH public key, COS/restic settings,
 Kuma user records, and Kubernetes Secrets for Health Auto Export, Grafana,
 Alertmanager, and the existing Cloudflare Tunnel.
 
-From an operator workstation with the working kubeconfig, provide a copy of
-the original k3s VM 100's or the replacement PVE host's root-only `/etc/cloudlab/backup.env` through a protected local path:
-
-```sh
-umask 077
-python3 proxmox/rebuild/recovery.py export \
-  --kubeconfig "$LAB_KUBECONFIG" \
-  --backup-env /secure/path/backup.env \
-  --ssh-pub ~/.ssh/id_ed25519.pub \
-  --destination /secure/path/cloudlab-seed
-```
-
-Encrypt the directory for offline storage. Use an absolute output path and
-keep the identity separate from the archive. The deployment command reads
-the four expected members directly and adds the platform credentials.
-
-```sh
-tar -C /secure/path -czf - cloudlab-seed | age -r "$AGE_RECIPIENT" -o "$SEED"
-```
+Use the [1Password workstation workflow](../../ansible/README.md) and
+`make backup`. Copy the verified encrypted recovery bundle to a second
+device. Keep the age identity in 1Password and retain independent recovery access.
 
 ## One-command rebuild
 
@@ -54,10 +38,10 @@ host, clone that branch and set `BRANCH=<branch>`. The default recovery point
 is the latest CloudLab COS snapshot. Use `SNAPSHOT=<id>` for an explicit
 snapshot. The job pins the selected snapshot for retries.
 
-Use `ACTIVATE=1` after confirming the old CloudLab Tunnel connector and writers
-are stopped. Omitting the flag performs the same cluster and data restore,
-ending at LAN acceptance. The command can then be rerun with `ACTIVATE=1`
-against the same host and seed. Reserve routes to GitHub and its release assets,
+Ordinary `make up` ends at LAN acceptance. After confirming that the old
+CloudLab Tunnel connector and writers are stopped, run
+`make activate OLD_OFFLINE=1` against the same host and seed.
+Reserve routes to GitHub and its release assets,
 Debian APT, Talos Image Factory, the container registries used by the cluster, chart repositories,
 COS, the Health Auto Export build dependencies, and Cloudflare. The fresh
 deployment uses the R28S site's own internet access.
@@ -67,7 +51,7 @@ It imports Talos NoCloud disks and builds per-node configuration media.
 The Talos API is private. There is no guest SSH. The first bootstrap
 installs Cilium and Hubble with Helm before Flux starts. The remaining
 components come from Git. The PVE backup timer and Cloudflare connector
-are activated only with `ACTIVATE=1`.
+are activated only with `make activate OLD_OFFLINE=1`.
 
 ## Resume and verify
 

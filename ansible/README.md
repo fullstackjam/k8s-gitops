@@ -7,43 +7,85 @@ root SSH access with your operator public key. Keep SSH host verification on.
 The private bridge uses 172.29.233.0/24 regardless of the management subnet.
 The three guests need direct internet access for packages, charts and images.
 
-## Prepare once
+## Prepare once on the workstation
 
-Use `nix develop` or provide GNU Make, Git, Bash, OpenSSH, curl, age, SOPS,
-Ansible Core 2.19, Python 3.12 with bcrypt, PyYAML and jsonschema, Terraform
-1.14, jq, Mike Farah yq, Helm, kubectl, Flux, kubeconform and ShellCheck.
-Run commands from the repository root. `make preview` and `make validate`
-do not connect to a cluster. Validation downloads public charts and providers.
-
-1. Save the [recovery archive](../proxmox/rebuild/README.md) off-host. Refresh
-   it before reinstalling. This restores Kuma and MongoDB from COS. The
-   matching age private key stays on the workstation.
-2. Prepare the [COS backend and Cloudflare access](../external/README.md).
-   The one-time Terraform import expects the existing CloudLab tunnel.
-3. Set the environment below. Example paths are outside the checkout.
-   Use the actual PVE address. Select the published branch explicitly when
-   rehearsing on a disposable host. The normal branch after merge is master.
+Install the 1Password CLI v2 separately and use the existing 1Password SSH
+agent for the PVE operator key. Authorize its public key on PVE and verify the
+SSH host fingerprint at the console. The wrapper uses batch mode and strict
+host verification. Run from the repository root with `nix develop` or the
+tools in [flake.nix](../flake.nix). Run `make preview` and `make validate`
+without any credentials. Validation downloads public artifacts.
 
 ```sh
-export PVE_HOST=192.168.2.10
+export CLOUDLAB_HOME="$HOME/.config/cloudlab"
+mkdir -p -m 700 "$CLOUDLAB_HOME"
+cp -n ansible/refs.env.example "$CLOUDLAB_HOME/refs.env"
 export BRANCH=redesign/proxmox-mainline
-export SEED=/secure/recovery-seed.age
-export SETTINGS=/secure/platform.sops.json
-export SOPS_AGE_KEY_FILE=/secure/operator.agekey
-export AGE_RECIPIENT="$(age-keygen -y "$SOPS_AGE_KEY_FILE")"
-export TF_BACKEND=/secure/cloudlab.tfbackend
-make preview
-make plan
-make up
+export PVE_HOST=192.168.2.10
 ```
 
-On first run the controller creates encrypted settings for Grafana SSO and
-two ntfy users. Preserve this file alongside the archive. Subsequent runs
-reuse it. Ansible copies a restricted bundle to `/root/cloudlab-seed`, never
-the age key, the Terraform credentials or the Cloudflare management token.
-Protect this directory, `/var/lib/k8s-gitops-rebuild` and the COS state.
-Terraform shows its proposed changes before applying them. Reject any plan
-that changes an existing route or replaces a resource.
+Use the matching clean published branch. After merge BRANCH defaults to master.
+Edit the private copy of [refs.env.example](refs.env.example). Use only
+`op://vault-id/item-id/field-id` references without spaces or quotes.
+Use trusted IDs from your own account. No vault or item is created. The
+wrapper resolves only the selected references through `op run`. Keep this
+directory outside Git on encrypted storage. Do not pass secrets to Make.
+
+| References | Contents |
+| --- | --- |
+| AGE_IDENTITY | Multiline age private identity matching the archive. Keep independent recovery access. |
+| SOURCE_CONFIG | Self-contained kubeconfig text for the explicit export source, with embedded credentials. Verify its endpoint before backup. |
+| BACKUP_ENV | Original multiline backup.env text with RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. |
+| SSH_PUBLIC | One SSH public key line for recovery format compatibility. No guest SSH. |
+| STATE_BUCKET, STATE_REGION | Dedicated private Terraform COS backend, including bucket app ID. |
+| TENCENTCLOUD_SECRET_ID, TENCENTCLOUD_SECRET_KEY | Credentials for that backend. |
+| CLOUDFLARE_API_TOKEN, TF_VAR_account_id, TF_VAR_tunnel_id | Management token and existing IDs per [external access](../external/README.md). |
+| GRAFANA_CLIENT, NTFY_PUBLISHER, NTFY_SUBSCRIBER | Three independent random passwords in 1Password. Use 32 URL-safe characters each. |
+| KANIDM_CLIENT | Optional Dex secret after enrollment. Omit for a fresh identity database. |
+
+The age key and source files live in a private temporary directory during use.
+Clean up any remnants after an abrupt interruption. A SOPS-encrypted settings
+cache retains bcrypt hashes. The next preflight refreshes it from 1Password.
+Ansible copies only the restricted bundle to /root/cloudlab-seed. Protect it,
+/var/lib/cloudlab-talos, NoCloud media and Terraform state.
+
+## Before erasing the source
+
+Run `make backup` while the source is available. This reads selected Kubernetes
+Secrets and Kuma accounts from SOURCE_CONFIG. It downloads an **existing** COS
+snapshot into temporary storage, checks Kuma SQLite integrity, user schema
+compatibility and the MongoDB gzip stream, then encrypts and verifies the seed
+before replacing recovery-seed.age. Allow space for both exports. This does
+not create a COS snapshot or test a full MongoDB import. Record the printed
+snapshot ID and use `export SNAPSHOT=<id>` for the matching rebuild. Confirm
+freshness, copy the encrypted seed off-host, preserve the COS snapshot and
+back up excluded volumes separately before wiping anything.
+
+## Router and fresh installation
+
+1. Set the LAN gateway to 192.168.2.1/24. Run `make router` to print a
+   dnsmasq fragment. Review it against the firmware and existing DHCP pool.
+   Replace overlapping ranges and map records into the firmware UI if needed.
+   No router connection is made. Keep .10 and .200 reserved.
+2. Install standalone PVE with the host, bridge and ZFS settings above.
+   Confirm outbound access, SSH trust and Debian sources. Use one private
+   CLOUDLAB_HOME per host. Run `make doctor` only on the fresh host. It checks
+   tools, references, archive readability, DNS, SSH, VM conflicts, AVX, storage
+   and Git revision. It probes GitHub and Talos Factory from PVE. Inspect ZFS
+   free space and headroom. It cannot prove cloud permissions or image pulls.
+3. Run `make plan`. Review the import and scoped tokens. Reject any route
+   change or resource replacement. Run `make up` and review Terraform's
+   interactive confirmation. This performs real writes and ends at LAN
+   acceptance. Use `make rebuild` to reuse existing Terraform outputs.
+4. Run `make verify`. It obtains an isolated kubeconfig, opens or reuses the
+   private SSH forward and runs smoke tests. For interactive access use
+   `make kubeconfig` and `export KUBECONFIG="$CLOUDLAB_HOME/talos.yaml"`.
+   Close the dedicated tunnel with `make disconnect` before switching hosts.
+5. After checking restored data and stopping the previous connector and
+   writers, run `make activate OLD_OFFLINE=1`. This rechecks LAN readiness,
+   runs recovery with activation enabled, checks the public origin, then
+   verifies Flux and the backup timer. Check the first scheduled backup.
+   Ordinary up and rebuild commands cannot activate the connector.
 
 `make` is equivalent to `make up`. It verifies the checkout and host, runs
 Terraform, then invokes Ansible. `make rebuild` can reuse initialized
@@ -87,7 +129,7 @@ active. Use a test notification before relying on delivery. Outbound Internet
 access and DNS-01 are required even during LAN-only validation.
 
 Only after the previous connector and writers are offline, run
-`make rebuild ACTIVATE=1` and `make smoke-test ACTIVATE=1`. Activation verifies
+`make activate OLD_OFFLINE=1`. Activation verifies
 whoami against the local pod and enables the daily backup timer.
 
 ## Identity enrollment
@@ -100,12 +142,11 @@ OIDC client named `dex`, with PKCE, the exact redirect URI
 `https://dex.lab.fullstackjam.com/callback`, and a group scope map for
 openid, profile, email and groups. See the
 [Kanidm OAuth guide](https://kanidm.github.io/kanidm/master/integrations/oauth2.html).
-Use `sops edit "$SETTINGS"` to add the top-level string `kanidm` containing
-the issued client secret. Run `make rebuild` on the same managed installation.
+Store the issued client secret in 1Password and add its KANIDM_CLIENT reference. Run `make rebuild` on the same managed installation.
 External Secrets projects separate Dex and Grafana credentials. Flux picks
 up the Dex enrollment values on refresh. Verify a login with an existing
 Grafana account. For a clean database on another host, remove the stale
-kanidm field before starting and enroll again.
+KANIDM_CLIENT reference before starting and enroll again.
 
 Only OIDC material belongs in `identity-inputs`. The store can read that
 namespace. No DNS, Tunnel or database keys belong there. Do not store

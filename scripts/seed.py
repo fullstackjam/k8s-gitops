@@ -9,6 +9,7 @@ import secrets
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 import bcrypt
 import yaml
@@ -20,16 +21,32 @@ def run(*argv, data=None):
 
 def encrypted_settings():
     path = Path(os.environ["SETTINGS"])
-    if not path.exists():
-        # A fresh Kanidm installation needs an owner to register Dex first.
+    previous = {}
+    if path.exists():
+        previous = json.loads(run("sops", "decrypt", "--input-type", "json", "--output-type", "json", str(path)))
+    if "GRAFANA_CLIENT" in os.environ:
+        settings = {"grafana": os.environ["GRAFANA_CLIENT"],
+                    "publisher": os.environ["NTFY_PUBLISHER"], "subscriber": os.environ["NTFY_SUBSCRIBER"]}
+        if os.environ.get("KANIDM_CLIENT"):
+            settings["kanidm"] = os.environ["KANIDM_CLIENT"]
+    elif previous:
+        return previous
+    else:
+        # Compatibility for standalone archive preparation outside the operator wrapper.
         settings = {key: secrets.token_urlsafe(32) for key in ("grafana", "subscriber", "publisher")}
-        for key in ("subscriber", "publisher"):
-            settings[key + "_hash"] = bcrypt.hashpw(settings[key].encode(), bcrypt.gensalt()).decode()
+    for key in ("subscriber", "publisher"):
+        password = settings[key].encode()
+        if not 1 <= len(password) <= 72:
+            raise ValueError("ntfy requires 1 to 72 bytes")
+        settings[key + "_hash"] = (previous[key + "_hash"] if settings[key] == previous.get(key)
+                                    else bcrypt.hashpw(password, bcrypt.gensalt()).decode())
+    if settings != previous:
         encrypted = run("sops", "encrypt", "--age", os.environ["AGE_RECIPIENT"],
                         "--input-type", "json", "--output-type", "json", "/dev/stdin",
                         data=json.dumps(settings).encode())
-        with path.open("xb") as output:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
             output.write(encrypted)
+        os.replace(output.name, path)
     return json.loads(run("sops", "decrypt", "--input-type", "json", "--output-type", "json", str(path)))
 
 

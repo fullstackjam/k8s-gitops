@@ -15,7 +15,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               age ansible curl fluxcd git gnumake jq kubeconform kubectl
-              kubernetes-helm openssh shellcheck sops perl terraform yq-go
+              kubernetes-helm openssh restic shellcheck sops perl terraform yq-go
               (python3.withPackages (ps: [ ps.bcrypt ps.pyyaml ps.jsonschema ]))
             ];
           };
