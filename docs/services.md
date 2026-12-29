@@ -15,7 +15,7 @@
 `make up` and `make rebuild` run `make identity-init`'s enrollment routine
 after LAN recovery. A new volume starts with an empty access group.
 The operator creates two Login items in 1Password Dev, named
-`CloudLab Kanidm idm_admin <PVC UID>` and `CloudLab Kanidm Dex <PVC UID>`.
+`k8s-gitops Kanidm idm_admin <PVC UID>` and `k8s-gitops Kanidm Dex <PVC UID>`.
 Allow the operator to read and create these items. Only the Dex client
 secret goes to the cluster's identity store. Keep the admin item private.
 
@@ -31,7 +31,7 @@ make reset-password USERNAME=alex
 
 Onboarding creates a person, sets their email, adds them to
 `cloudlab_dex_users` and saves a private 15-minute setup link in
-`CLOUDLAB_HOME`. Deliver the link privately and delete the file.
+`K8S_GITOPS_HOME`. Deliver the link privately and delete the file.
 The reset command issues a new link for an existing person. It does not
 set a password. Repeating onboarding leaves an existing person unchanged.
 If a previous attempt stopped after creating a person, inspect membership
@@ -54,7 +54,7 @@ Use the workstation tunnel and register the first owner locally.
 
 ```sh
 make kubeconfig
-export KUBECONFIG="$CLOUDLAB_HOME/talos.yaml"
+export KUBECONFIG="$K8S_GITOPS_HOME/talos.yaml"
 kubectl -n cloudlab-lab port-forward service/n8n 5678:5678
 ```
 

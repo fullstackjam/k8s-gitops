@@ -1,6 +1,6 @@
 # k8s-gitops
 
-GitOps configuration and operating guides for Jam's CloudLab on Proxmox.
+GitOps configuration and operating guides for k8s-gitops on Proxmox.
 The replacement target uses three Talos VMs with embedded etcd and Cilium. Flux reconciles the cluster,
 Traefik handles Gateway API routing, and Longhorn stores workload data on
 dedicated VM disks.
@@ -28,7 +28,7 @@ For exact environment variables and reference names see the
 ### Keep an offline copy
 
 With MkDocs Material, PyYAML and Python Markdown available, run
-`make handbook`. Save `site/cloudlab.html` on the workstation before the
+`make handbook`. Save `site/k8s-gitops.html` on the workstation before the
 network changes. It contains all eight pages, local navigation and print
 styles. It needs no web server or external assets.
 
@@ -41,27 +41,27 @@ styles. It needs no web server or external assets.
 | Networking | Management and LAN access over DHCP on `vmbr0`. Node and etcd traffic on `vmbr1` at `172.29.233.0/24`. |
 | GitOps | Flux bootstrap in [`proxmox/sync/`](proxmox/sync/), reconciliation root in [`proxmox/cluster/`](proxmox/cluster/), and workloads in [`proxmox/components/`](proxmox/components/) |
 | Storage | Longhorn with one replica per volume. Kuma and MongoDB application backups go to Tencent COS via restic. |
-| Routing | LAN HTTPS through the Cilium VIP 192.168.2.200 and Traefik. HTTP diagnostics on port 30080. Public access through the CloudLab Cloudflare Tunnel. |
+| Routing | LAN HTTPS through the Cilium VIP 192.168.2.200 and Traefik. HTTP diagnostics on port 30080. Public access through the existing Cloudflare Tunnel. |
 
 The installation pins Talos v1.14.9, Kubernetes v1.35.12, Cilium
 1.20.6 with Hubble Relay and Flux v2.10.2.
 
-## Rebuild CloudLab
+## Rebuild k8s-gitops
 
 Use the [fresh PVE rebuild guide](proxmox/rebuild/README.md) to prepare a
 recovery seed and bring up the host, VMs, cluster, and applications with
 one command after installing Proxmox VE.
 
-## Operate CloudLab
+## Operate k8s-gitops
 
 - [PVE host inventory and VM autostart](proxmox/pve/README.md)
 - [Proxmox setup and LAN moves](proxmox/README.md), including the R28S LAN at `192.168.2.0/24`
 - [Three-node Talos and Longhorn guide](proxmox/three-node.md)
 - [Secrets and backups](proxmox/operations.md)
-- [CloudLab recovery and public cutover record](proxmox/cloudlab-migration.md)
+- [Application recovery and public cutover record](proxmox/migration.md)
 - [Application inventory and retention decisions](proxmox/application-inventory.md)
 
-CloudLab includes Homepage, whoami, Uptime Kuma, Health Auto Export with
+The cluster runs Homepage, whoami, Uptime Kuma, Health Auto Export with
 MongoDB, and Grafana, Prometheus, and Alertmanager. n8n starts with a fresh volume and [private owner setup](proxmox/operations.md#private-n8n-setup).
 
 ## Validate a change

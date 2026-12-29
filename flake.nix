@@ -1,5 +1,5 @@
 {
-  description = "CloudLab operator shell";
+  description = "k8s-gitops operator shell";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/505a3d0ea1cff0c36bfe65abd7497257969d9071";
   outputs = { nixpkgs, ... }:
     let

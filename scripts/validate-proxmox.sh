@@ -79,10 +79,10 @@ done
 
 python3 scripts/check-schemas.py "$work"
 
-yq -e 'select(.kind == "HelmRelease") | .spec.values' proxmox/components/cloudlab-monitoring/monitoring.yaml > "$work/monitoring-values.yaml"
+yq -e 'select(.kind == "HelmRelease") | .spec.values' proxmox/components/monitoring/monitoring.yaml > "$work/monitoring-values.yaml"
 helm template monitoring kube-prometheus-stack --namespace cloudlab-lab --kube-version 1.35.12 \
-  --repo "$(yq -e '.spec.url' proxmox/components/cloudlab-monitoring/source.yaml)" \
-  --version "$(yq -e '.spec.chart.spec.version' proxmox/components/cloudlab-monitoring/monitoring.yaml)" \
+  --repo "$(yq -e '.spec.url' proxmox/components/monitoring/source.yaml)" \
+  --version "$(yq -e '.spec.chart.spec.version' proxmox/components/monitoring/monitoring.yaml)" \
   -f "$work/monitoring-values.yaml" > "$work/monitoring.yaml"
 monitors=$(yq -r 'select(.kind == "ServiceMonitor") | .metadata.name' "$work/monitoring.yaml")
 grep -q 'apiserver' <<< "$monitors"

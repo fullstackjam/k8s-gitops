@@ -1,5 +1,5 @@
 [Unit]
-Description=Run the CloudLab backup daily
+Description=Run the k8s-gitops backup daily
 
 [Timer]
 OnCalendar=*-*-* 03:20:00 UTC

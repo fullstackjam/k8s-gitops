@@ -11,7 +11,16 @@ import sys
 import tarfile
 import tempfile
 
-HOME = Path(os.environ.get("CLOUDLAB_HOME", "~/.config/cloudlab")).expanduser().resolve()
+def config_home():
+    override = os.environ.get("K8S_GITOPS_HOME") or os.environ.get("CLOUDLAB_HOME")
+    if override:
+        return Path(override).expanduser().resolve()
+    current = Path.home() / ".config/k8s-gitops"
+    legacy = Path.home() / ".config/cloudlab"
+    return (legacy if legacy.is_dir() and not current.exists() else current).resolve()
+
+
+HOME = config_home()
 HOST = os.environ.get("PVE_HOST") or "192.168.2.10"
 DNS = {**{x: "192.168.2.200" for x in ("draw", "speedtest", "ntfy", "dex")}, "auth": "192.168.2.100"}
 STATE = "TENCENTCLOUD_SECRET_ID TENCENTCLOUD_SECRET_KEY STATE_BUCKET STATE_REGION".split()
@@ -173,10 +182,12 @@ def verify(active=False):
 def main(action, keys):
     os.umask(0o077)
     os.environ.pop("KUBECONFIG", None)
+    if action == "config-home":
+        return print(HOME)
     if action == "router":
         return router()
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", HOST), "Invalid PVE_HOST")
-    require(not HOME.is_relative_to(Path.cwd()), "Keep CLOUDLAB_HOME outside Git")
+    require(not HOME.is_relative_to(Path.cwd()), "Keep K8S_GITOPS_HOME outside Git")
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(HOME.stat().st_uid == os.getuid() and not HOME.stat().st_mode & 0o077, "Use a private 0700 directory")
     if action == "kubeconfig":

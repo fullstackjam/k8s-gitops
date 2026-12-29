@@ -1,4 +1,4 @@
-# Rebuild CloudLab on a fresh PVE installation
+# Rebuild k8s-gitops on a fresh PVE installation
 
 Install Proxmox VE on an x86-64 host named `pve`, with an internet-reachable
 management LAN on `vmbr0` and ZFS storage registered as `local-zfs`. For the
@@ -39,11 +39,11 @@ make up
 The entry point verifies that the checkout matches the published branch. It
 defaults to `master`. To rehearse an approved review branch on a disposable PVE
 host, clone that branch and set `BRANCH=<branch>`. The default recovery point
-is the latest CloudLab COS snapshot. Use `SNAPSHOT=<id>` for an explicit
+is the latest COS snapshot. Use `SNAPSHOT=<id>` for an explicit
 snapshot. The job pins the selected snapshot for retries.
 
 Ordinary `make up` ends at LAN acceptance. After confirming that the old
-CloudLab Tunnel connector and writers are stopped, run
+Cloudflare Tunnel connector and writers are stopped, run
 `make activate OLD_OFFLINE=1` against the same host and seed.
 Reserve routes to GitHub and its release assets,
 Debian APT, Talos Image Factory, the container registries used by the cluster, chart repositories,

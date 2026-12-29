@@ -16,7 +16,7 @@ class Operator(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         self.log = self.home / "calls"
-        self.env = dict(PATH=str(self.home), HOME=str(self.home), CLOUDLAB_HOME=str(self.home),
+        self.env = dict(PATH=str(self.home), HOME=str(self.home), K8S_GITOPS_HOME=str(self.home),
                         KUBECONFIG="forbidden", LOG=str(self.log))
         for name in ("age", "age-keygen", "sops", "make"):
             (self.home / name).symlink_to(shutil.which(name))
@@ -49,6 +49,20 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
         proc = subprocess.run(["make", target], cwd=ROOT, env=self.env, text=True, capture_output=True)
         self.assertEqual(proc.returncode == 0, success, proc.stderr)
         return proc.stdout
+
+    def test_config_home_compatibility(self):
+        self.env.pop("K8S_GITOPS_HOME")
+        current = self.home / ".config/k8s-gitops"
+        legacy = self.home / ".config/cloudlab"
+        self.assertEqual(self.invoke("config-home").strip(), str(current.resolve()))
+        legacy.mkdir(parents=True)
+        self.assertEqual(self.invoke("config-home").strip(), str(legacy.resolve()))
+        current.mkdir()
+        self.assertEqual(self.invoke("config-home").strip(), str(current.resolve()))
+        self.env["CLOUDLAB_HOME"] = str(legacy)
+        self.assertEqual(self.invoke("config-home").strip(), str(legacy.resolve()))
+        self.env["K8S_GITOPS_HOME"] = str(self.home)
+        self.assertEqual(self.invoke("config-home").strip(), str(self.home.resolve()))
 
     def test_router(self):
         data = self.invoke("router")
@@ -108,37 +122,37 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
 
     def test_backup_checks_snapshot_before_replacing_archive(self):
         from unittest.mock import patch
-        from scripts import cloudlab
+        from scripts import gitops
         key = subprocess.check_output(["age-keygen"], stderr=subprocess.DEVNULL)
         pub = subprocess.check_output(["age-keygen", "-y"], input=key).decode().strip()
         destination = self.home / "recovery-seed.age"
         destination.write_bytes(b"previous")
-        values = dict.fromkeys(cloudlab.SOURCE, "mock")
-        original = cloudlab.run
+        values = dict.fromkeys(gitops.SOURCE, "mock")
+        original = gitops.run
 
         def simulate(*args, **kwargs):
-            if args[:2] != tuple(cloudlab.RECOVERY):
+            if args[:2] != tuple(gitops.RECOVERY):
                 return original(*args, **kwargs)
             if args[2] == "export":
                 from proxmox.rebuild.recovery import backup_env
                 parsed = backup_env(args[args.index("--backup-env") + 1])
-                for key in cloudlab.RESTIC:
+                for key in gitops.RESTIC:
                     self.assertEqual(parsed[key], values[key])
                 args[-1].mkdir()
                 (args[-1] / "backup.env").write_text("mock")
             elif not valid:
                 raise ValueError("snapshot failed")
 
-        with patch.object(cloudlab, "HOME", self.home), patch.object(cloudlab, "run", simulate):
+        with patch.object(gitops, "HOME", self.home), patch.object(gitops, "run", simulate):
             for valid in (False, True):
                 with tempfile.TemporaryDirectory() as tmp:
                     (Path(tmp) / "key").write_bytes(key)
                     if valid:
-                        cloudlab.backup(Path(tmp), values, pub)
+                        gitops.backup(Path(tmp), values, pub)
                         self.assertNotEqual(destination.read_bytes(), b"previous")
                     else:
                         with self.assertRaises(ValueError):
-                            cloudlab.backup(Path(tmp), values, pub)
+                            gitops.backup(Path(tmp), values, pub)
                         self.assertEqual(destination.read_bytes(), b"previous")
 
     def test_activate_checks_both_sides(self):
@@ -159,12 +173,12 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
 
     def test_doctor_fails_on_wrong_dns_before_ssh(self):
         from unittest.mock import patch
-        from scripts import cloudlab
-        with patch.object(cloudlab.shutil, "which", return_value="/fixture"), \
-                patch.object(cloudlab.socket, "gethostbyname", return_value="192.168.2.1"), \
-                patch.object(cloudlab, "run") as command:
+        from scripts import gitops
+        with patch.object(gitops.shutil, "which", return_value="/fixture"), \
+                patch.object(gitops.socket, "gethostbyname", return_value="192.168.2.1"), \
+                patch.object(gitops, "run") as command:
             with self.assertRaisesRegex(SystemExit, "Check LAN DNS"):
-                cloudlab.doctor()
+                gitops.doctor()
             command.assert_not_called()
 
     def test_reference_inventory_is_offline_and_redacted(self):
@@ -181,7 +195,7 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
         self.assertFalse(self.log.exists())
 
     def test_rebuild_does_not_require_cloudflare_or_source(self):
-        from scripts.cloudlab import STATE, PLATFORM
+        from scripts.gitops import STATE, PLATFORM
         self.prepare_seed()
         refs = self.home / "refs.env"
         refs.write_text("".join(line for line in refs.read_text().splitlines(True)
@@ -192,7 +206,7 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
         self.assertIn("ansible-playbook -i 192.168.2.10, ansible/site.yml 0", calls)
 
     def test_rehearsal_only_requests_age(self):
-        from scripts.cloudlab import GROUPS
+        from scripts.gitops import GROUPS
         self.assertEqual(GROUPS["check-backup"], ["AGE_IDENTITY"])
         self.assertNotIn("TF_VAR_token_provisioner", GROUPS["rebuild"])
         self.assertNotIn("TF_VAR_token_provisioner", GROUPS["activate"])

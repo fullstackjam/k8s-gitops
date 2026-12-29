@@ -42,7 +42,7 @@ spec:
                 labels:
                   severity: warning
                 annotations:
-                  summary: CloudLab Longhorn disk usage exceeded 80% for ten minutes
+                  summary: k8s-gitops Longhorn disk usage exceeded 80% for ten minutes
     defaultRules:
       rules:
         kubeControllerManager: false

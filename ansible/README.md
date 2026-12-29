@@ -17,9 +17,9 @@ tools in [flake.nix](../flake.nix). Run `make preview` and `make validate`
 without any credentials. Validation downloads public artifacts.
 
 ```sh
-export CLOUDLAB_HOME="$HOME/.config/cloudlab"
-mkdir -p -m 700 "$CLOUDLAB_HOME"
-cp -n ansible/refs.env.example "$CLOUDLAB_HOME/refs.env"
+export K8S_GITOPS_HOME="$(make -s config-home)"
+mkdir -p -m 700 "$K8S_GITOPS_HOME"
+cp -n ansible/refs.env.example "$K8S_GITOPS_HOME/refs.env"
 export BRANCH=redesign/proxmox-mainline
 export PVE_HOST=192.168.2.10
 ```
@@ -39,7 +39,7 @@ directory outside Git on encrypted storage. Do not pass secrets to Make.
 | --- | --- |
 | AGE_IDENTITY | Multiline age private identity matching the archive. Keep independent recovery access. |
 | SOURCE_CONFIG | Self-contained kubeconfig text for the explicit export source, with embedded credentials. Verify its endpoint before backup. |
-| RESTIC_REPOSITORY, RESTIC_PASSWORD | Existing CloudLab repository URL and its original encryption password. |
+| RESTIC_REPOSITORY, RESTIC_PASSWORD | Existing k8s-gitops repository URL and its original encryption password. |
 | AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY | COS object credentials restricted to the backup prefix. |
 | SSH_PUBLIC | One SSH public key line for recovery format compatibility. No guest SSH. |
 | STATE_BUCKET, STATE_REGION | Dedicated private Terraform COS backend, including bucket app ID. |
@@ -55,9 +55,9 @@ cache retains bcrypt hashes. The next preflight refreshes it from 1Password.
 Ansible copies only the restricted bundle to /root/cloudlab-seed. Protect it,
 /var/lib/cloudlab-talos, NoCloud media and Terraform state.
 
-## Consolidate archived CloudLab inputs
+## Consolidate archived deployment inputs
 
-Use one reference map for the former CloudLab deployment and this repository.
+Use one reference map for the previous deployment and this repository.
 Keep the original age identity, restic password, repository and Tunnel ID.
 Replace any old BACKUP_ENV reference with the four individual restic fields.
 The export builds the systemd environment file in private temporary storage.
@@ -101,7 +101,7 @@ back up excluded volumes separately before wiping anything.
    No router connection is made. Keep .10 and .200 reserved.
 2. Install standalone PVE with the host, bridge and ZFS settings above.
    Confirm outbound access, SSH trust and Debian sources. Use one private
-   CLOUDLAB_HOME per host. Run `make doctor` only on the fresh host. It checks
+   K8S_GITOPS_HOME per host. Run `make doctor` only on the fresh host. It checks
    tools, references, archive readability, DNS, SSH, VM conflicts, AVX, storage
    and Git revision. It probes GitHub and Talos Factory from PVE. Inspect ZFS
    free space and headroom. It cannot prove cloud permissions or image pulls.
@@ -111,7 +111,7 @@ back up excluded volumes separately before wiping anything.
    acceptance. Use `make rebuild` to reuse existing Terraform outputs.
 4. Run `make verify`. It obtains an isolated kubeconfig, opens or reuses the
    private SSH forward and runs smoke tests. For interactive access use
-   `make kubeconfig` and `export KUBECONFIG="$CLOUDLAB_HOME/talos.yaml"`.
+   `make kubeconfig` and `export KUBECONFIG="$K8S_GITOPS_HOME/talos.yaml"`.
    Close the dedicated tunnel with `make disconnect` before switching hosts.
 5. After checking restored data and stopping the previous connector and
    writers, run `make activate OLD_OFFLINE=1`. This rechecks LAN readiness,

@@ -1,4 +1,4 @@
-# CloudLab on Talos
+# k8s-gitops on Talos
 
 This is a fresh-install target. The existing [k3s deployment](https://github.com/fullstackjam/k8s-gitops/tree/redesign/proxmox/proxmox)
 retains its own bootstrap files and Flux source. Do not apply this tree to it.
@@ -34,7 +34,7 @@ Verify the PVE SSH fingerprint and use the dedicated operator forward.
 
 ```sh
 make kubeconfig
-export KUBECONFIG="${CLOUDLAB_HOME:-$HOME/.config/cloudlab}/talos.yaml"
+export KUBECONFIG="$(make -s config-home)/talos.yaml"
 kubectl get nodes -o wide
 make verify
 make disconnect

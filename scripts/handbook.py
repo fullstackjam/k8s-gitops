@@ -26,11 +26,11 @@ for number, (title, page) in enumerate(pages(config["nav"]), start=1):
     body = re.sub(r'href="(?:\.\./)?(?:reference/)?([\w-]+)\.md(?:#([\w-]+))?"',
                   lambda m: 'href="#' + m[1] + ('-' + m[2] if m[2] else '') + '"', body)
     nav.append(f'<a href="#{key}">{number:02} · {escape(title)}</a>')
-    articles.append(f'<article id="{key}"><small>CLOUDLAB / {number:02}</small>{body}</article>')
+    articles.append(f'<article id="{key}"><small>k8s-gitops / {number:02}</small>{body}</article>')
 
 html = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CloudLab · Rebuild handbook</title>
+<title>k8s-gitops · Rebuild handbook</title>
 <style>
 *{box-sizing:border-box} body{margin:auto;max-width:1120px;color:#1d3043;font:16px/1.6 system-ui;
 padding:32px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px}
@@ -46,9 +46,9 @@ th{background:#edf4f2}.warning{background:#fff4df;padding:1px 18px;border-left:4
 @media(max-width:840px){body{display:block;padding:16px}nav{position:static}table{display:block;overflow:auto}}
 @media print{body{display:block;padding:0;font-size:10pt}nav{display:none}article+article{break-before:page}
 pre{color:black;border:1px solid #aaa}h2{break-after:avoid}}
-</style><body><nav><strong>CloudLab · Operator guide</strong>""" + "".join(nav) + "</nav><main>" + "".join(articles) + "</main></body></html>"
+</style><body><nav><strong>k8s-gitops · Operator guide</strong>""" + "".join(nav) + "</nav><main>" + "".join(articles) + "</main></body></html>"
 for target in re.findall(r'href="#([^"]+)"', html):
     if html.count(f'id="{target}"') != 1:
         raise ValueError(f"Missing or ambiguous local link {target}")
 Path("site").mkdir(exist_ok=True)
-Path("site/cloudlab.html").write_text(html)
+Path("site/k8s-gitops.html").write_text(html)
