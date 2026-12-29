@@ -72,9 +72,9 @@ users, monitors, and histories. Review integrations that depend on credentials
 and notification settings, which are excluded from the sanitized COS export.
 Existing safe HTTP GET monitor state is retained. Grafana dashboards defined in
 Git are provisioned, while Prometheus starts a new time series history.
-n8n starts empty on a fresh installation. Complete [owner setup](../operations.md#private-n8n-setup) locally. COS does not restore its data or key.
+n8n starts empty on a fresh installation. Complete [owner setup](../../kubernetes/operations.md#private-n8n-setup) locally. COS does not restore its data or key.
 
 The LAN smoke route checks Traefik and Longhorn. The public activation check
 compares the whoami response with the new cluster's pod. After the first
 scheduled backup, verify its service result in the
-[operations guide](../operations.md#application-backups).
+[operations guide](../../kubernetes/operations.md#application-backups).

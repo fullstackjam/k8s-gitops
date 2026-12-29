@@ -6,7 +6,7 @@ metadata:
 spec:
   interval: 5m
   timeout: 5m
-  path: ./proxmox/components/gateway-crds
+  path: ./kubernetes/components/gateway-crds
   prune: true
   wait: true
   sourceRef:
@@ -23,7 +23,7 @@ spec:
     - name: proxmox-gateway-crds
   interval: 5m
   timeout: 5m
-  path: ./proxmox/components/platform
+  path: ./kubernetes/components/platform
   prune: true
   wait: true
   sourceRef:
@@ -41,7 +41,7 @@ spec:
     - name: proxmox-storage
   interval: 5m
   timeout: 5m
-  path: ./proxmox/components/smoke
+  path: ./kubernetes/components/smoke
   prune: true
   wait: true
   sourceRef:
@@ -56,7 +56,7 @@ metadata:
 spec:
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/storage
+  path: ./kubernetes/components/storage
   prune: true
   wait: true
   sourceRef:
@@ -73,7 +73,7 @@ spec:
     - name: proxmox-platform
   interval: 5m
   timeout: 8m
-  path: ./proxmox/components/apps
+  path: ./kubernetes/components/apps
   prune: true
   wait: true
   sourceRef:
@@ -91,7 +91,7 @@ spec:
     - name: proxmox-storage
   interval: 5m
   timeout: 12m
-  path: ./proxmox/components/data
+  path: ./kubernetes/components/data
   prune: true
   wait: true
   sourceRef:
@@ -110,7 +110,7 @@ spec:
     - name: proxmox-storage
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/monitoring
+  path: ./kubernetes/components/monitoring
   prune: true
   wait: true
   sourceRef:
@@ -128,7 +128,7 @@ spec:
     - name: proxmox-cloudlab-monitoring
   interval: 5m
   timeout: 8m
-  path: ./proxmox/components/public
+  path: ./kubernetes/components/public
   prune: true
   wait: true
   sourceRef:
@@ -145,7 +145,7 @@ spec:
     - name: proxmox-cloudlab-apps
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/controllers
+  path: ./kubernetes/components/controllers
   prune: true
   wait: true
   sourceRef:
@@ -162,7 +162,7 @@ spec:
     - name: proxmox-controllers
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/bindings
+  path: ./kubernetes/components/bindings
   prune: true
   wait: true
   sourceRef:
@@ -181,7 +181,7 @@ spec:
     - name: proxmox-cloudlab-apps
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/observability
+  path: ./kubernetes/components/observability
   prune: true
   wait: true
   sourceRef:
@@ -199,7 +199,7 @@ spec:
     - name: proxmox-storage
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/utilities
+  path: ./kubernetes/components/utilities
   prune: true
   wait: true
   sourceRef:
@@ -217,7 +217,7 @@ spec:
     - name: proxmox-storage
   interval: 5m
   timeout: 20m
-  path: ./proxmox/components/identity
+  path: ./kubernetes/components/identity
   prune: true
   wait: true
   sourceRef:

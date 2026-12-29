@@ -49,6 +49,6 @@ configuration and port 16443. Never substitute one for the other.
 Keep the private range, Pod CIDR (10.244.0.0/16) and Service CIDR
 (10.96.0.0/12) disjoint from the new LAN and VPNs. Update the PVE
 management address and router reservations, the Cilium pool in
-[lan-ip.yaml](components/bindings/lan-ip.yaml), DNS and the smoke test VIP.
+[lan-ip.yaml](../kubernetes/components/bindings/lan-ip.yaml), DNS and the smoke test VIP.
 The cluster bootstrap addresses do not depend on R28S leases. Check
-[etcd and storage](three-node.md) after the move.
+[etcd and storage](../talos/README.md) after the move.

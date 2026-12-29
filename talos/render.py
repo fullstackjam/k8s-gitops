@@ -9,7 +9,7 @@ import yaml
 
 
 HERE = Path(__file__).resolve().parent
-INVENTORY = HERE.parent / "pve/vm-autostart.tsv"
+INVENTORY = HERE.parent / "proxmox/pve/vm-autostart.tsv"
 VIP = "172.29.233.10"
 TALOS = "v1.14.9"
 K8S = "1.35.12"

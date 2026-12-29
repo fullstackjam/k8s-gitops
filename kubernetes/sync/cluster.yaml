@@ -6,7 +6,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m0s
-  path: ./proxmox/cluster
+  path: ./kubernetes/cluster
   prune: true
   sourceRef:
     kind: GitRepository

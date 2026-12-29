@@ -16,7 +16,7 @@ cleanup() {
     rm -r "$work"
 }
 trap cleanup EXIT
-python3 proxmox/talos/render.py "$work/config"
+python3 talos/render.py "$work/config"
 python3 scripts/verify-talos.py "$work/config"
 xz -dc "$TALOS_IMAGE" > "$work/system.raw"
 python3 - "$work" <<'PY'

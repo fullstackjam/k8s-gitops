@@ -9,14 +9,14 @@ the architecture, service inventory, and operating guides.
 | --- | --- |
 | `ansible/` | Workstation orchestration and VM checks |
 | `external/` | Terraform Cloudflare resources and COS backend |
-| `proxmox/sync/` | Cluster Flux bootstrap objects |
-| `proxmox/cluster/` | Root Flux Kustomization and the component dependency graph |
-| `proxmox/components/` | Platform and application manifests |
+| `kubernetes/sync/` | Cluster Flux bootstrap objects |
+| `kubernetes/cluster/` | Root Flux Kustomization and the component dependency graph |
+| `kubernetes/components/` | Platform and application manifests |
 | `proxmox/rebuild/` | Fresh PVE host, guest, and application recovery entry point |
 | `proxmox/pve/` | Proxmox host inventory and VM autostart policy |
-| `proxmox/talos/` | NoCloud machine configuration, extensions and Cilium |
+| `talos/` | NoCloud machine configuration, extensions and Cilium |
 | `proxmox/backup/` | COS backup program and systemd units |
-| `proxmox/migrations/` | One-time volume migration manifests |
+| `kubernetes/migrations/` | One-time volume migration manifests |
 | `docs/` | GitHub Pages source |
 
 ## Verify changes
@@ -31,8 +31,8 @@ the architecture, service inventory, and operating guides.
 
 ## Operating boundaries
 
-- The live k3s cluster must not receive Talos changes. Its Flux GitRepository tracks `redesign/proxmox` and starts at
-  `proxmox/cluster`. Keep existing resource names, namespaces, sync paths,
+- Keep the legacy k3s branch separate. Existing Talos installations may still use
+  the `proxmox/cluster` compatibility entry point. Preserve resource names, namespaces, sync paths,
   and PVC identities stable unless the task includes a migration.
 - `make`, `make up`, `make external` and `make rebuild` change remote resources.
 - Ask before running mutating live commands, changing Flux's deployed source,

@@ -16,7 +16,7 @@ VM 101 hosts the AVX-dependent MongoDB workload. Startup order is 100,
 | PVE | Private bridge, ordered VM startup, guest disks and scheduled application backups | Host configuration, protected NoCloud media and rebuild directory |
 | Talos | Machine identity, embedded etcd, Kubernetes, XFS user volumes | Off-host identity and etcd recovery copies |
 | Cilium | Pod networking, kube-proxy replacement, L2 ingress VIP and Hubble Relay | Bootstrap configuration and Flux policies |
-| Flux | Storage, controllers, identity, applications and monitoring | Selected Git branch under proxmox/cluster |
+| Flux | Storage, controllers, identity, applications and monitoring | Selected Git branch under kubernetes/cluster |
 | DNSControl | Five existing public records | Separate DNS repository |
 
 LAN clients reach Traefik over vmbr0. Kubernetes API, etcd and node

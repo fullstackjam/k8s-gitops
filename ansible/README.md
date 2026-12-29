@@ -190,7 +190,7 @@ unencrypted settings, subscriber passwords, or a plan in Git.
 
 ## Maintenance limits
 
-Schedule Talos maintenance [one server at a time](../proxmox/three-node.md).
+Schedule Talos maintenance [one server at a time](../talos/README.md).
 The descheduler considers duplicate replicas in the application namespace
 and excludes PVC-backed pods. Single-replica storage and node-pinned
 MongoDB mean maintenance can cause downtime. All guests share one host.
