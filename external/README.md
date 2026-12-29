@@ -2,7 +2,7 @@
 
 This root is independent of the archived Terraform Cloud workspace. Do not
 point it at the old state. Use a private, versioned COS bucket with dedicated
-credentials. Keep the following non-secret backend file outside Git, with
+credentials. The [1Password wrapper](../ansible/README.md) renders a temporary backend file from STATE_BUCKET and STATE_REGION with
 the actual bucket name including its app ID and matching region.
 
 ```hcl
@@ -10,7 +10,7 @@ bucket = "your-state-bucket-appid"
 region = "na-ashburn"
 ```
 
-Set TF_BACKEND to the absolute file path. Provide TENCENTCLOUD_SECRET_ID
+The wrapper sets TF_BACKEND automatically. Provide TENCENTCLOUD_SECRET_ID
 and TENCENTCLOUD_SECRET_KEY via the operator credential store. The
 [native COS backend](https://developer.hashicorp.com/terraform/language/backend/cos)
 uses server-side encryption and locking. Grant object access under

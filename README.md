@@ -8,8 +8,9 @@ dedicated VM disks.
 ## Start here
 
 From the operator workstation, use the [Ansible and Terraform runbook](ansible/README.md).
-Prepare encrypted recovery inputs and external access once. For a replacement
-PVE host, use `make preview`, `make plan`, then `make up PVE_HOST=<management-ip>`.
+Configure the private 1Password references and run `make backup` before wiping
+the source. Review `make router` output. On a fresh host run `make doctor`,
+`make plan`, `make up` and `make verify`. Public activation is a separate step.
 The default `make` target is a **live rebuild**. `make validate` runs local checks.
 The current deployed branch is unchanged until a separate migration.
 

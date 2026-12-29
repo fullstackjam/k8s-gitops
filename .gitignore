@@ -25,3 +25,6 @@ secrets.yaml
 controlplane.yaml
 user-data
 kubeconfig
+refs.env
+*.agekey
+backup.env
