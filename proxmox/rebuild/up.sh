@@ -86,7 +86,7 @@ while read -r vmid name order <&3; do
             ! grep -Fqi "net1: virtio=$(mac 1 "$vmid"),bridge=vmbr1" <<< "$config" ||
             ! grep -Fxq "name: $name" <<< "$config" ||
             ! grep -Fxq 'tags: cloudlab-talos' <<< "$config" ||
-            ! grep -Eq "^scsi1: local-zfs:.*,serial=LABDATA$vmid(,|$)" <<< "$config"; then
+            ! grep -Eq "^virtio0: local-zfs:.*,serial=LABDATA$vmid(,|$)" <<< "$config"; then
             die "VM $vmid already exists outside this rebuild or its data disk has drifted."
         fi
     fi
@@ -151,10 +151,11 @@ if [ "$stage" = all ] || [ "$stage" = infrastructure ]; then
             chmod 0600 "$iso_dir/$iso"
             xz -dc "$tools/nocloud.raw.xz" > "$state/nocloud.raw"
             echo "CHANGED: provisioning $name"
+            # Talos exposes the exact serial for virtio-blk. QEMU SCSI can expose only a by-id link.
             qm create "$vmid" --name "$name" --tags cloudlab-talos --cores 4 --memory 8192 --balloon 0 \
                 --ostype l26 --cpu host --scsihw virtio-scsi-single --agent enabled=1 \
                 --scsi0 "local-zfs:0,import-from=$state/nocloud.raw,serial=LABOS$vmid" \
-                --scsi1 "local-zfs:200,serial=LABDATA$vmid" --ide2 "local:iso/$iso,media=cdrom" \
+                --virtio0 "local-zfs:200,serial=LABDATA$vmid" --ide2 "local:iso/$iso,media=cdrom" \
                 --boot order=scsi0 --net0 "virtio=$(mac 0 "$vmid"),bridge=vmbr0" \
                 --net1 "virtio=$(mac 1 "$vmid"),bridge=vmbr1"
             rm "$state/nocloud.raw"
@@ -187,13 +188,33 @@ talos() {
     timeout 30 talosctl --endpoints "$ip" --nodes "$ip" "$@"
 }
 volume_ready() {
-    talos "$1" get volumestatus u-longhorn -o json | jq -e '.spec.phase == "ready"' >/dev/null
+    local status
+    status=$(talos "$1" get volumestatus u-longhorn -o json) || return 1
+    if jq -e '.spec.phase == "failed"' <<< "$status" >/dev/null; then
+        die "Longhorn volume on $1 failed: $(jq -r '.spec.errorMessage' <<< "$status"). Check virtio0 serial."
+    fi
+    jq -e '.spec.phase == "ready" and .spec.filesystem == "xfs"' <<< "$status" >/dev/null || return 1
+    talos "$1" get mounts u-longhorn -o json |
+        jq -e '.spec.target == "/var/mnt/longhorn" and .spec.filesystemType == "xfs"' >/dev/null
+}
+network_ready() {
+    local ip=$1 vmid=$2
+    talos "$ip" get addresses -o json |
+        jq -se --arg lan "192.168.2.$vmid/24" --arg backend "$ip/24" '
+            any(.[]; .spec.address == $lan) and any(.[]; .spec.address == $backend)' >/dev/null || return 1
+    talos "$ip" get nodeip kubelet -o json |
+        jq -e --arg ip "$ip" '.spec.addresses == [$ip]' >/dev/null
+}
+clock_ready() {
+    talos "$1" get timestatus -o json | jq -e '.spec.synced == true' >/dev/null
 }
 if [ "$stage" != recover ]; then
     while read -r vmid name order <&3; do
         ip=$(guest_ip "$vmid")
         poll 60 talos "$ip" version
         poll 48 volume_ready "$ip"
+        poll 36 network_ready "$ip" "$vmid"
+        poll 60 clock_ready "$ip"
     done 3< "$inventory"
     if [ ! -f "$state/bootstrap-complete" ]; then
         [ ! -e "$state/bootstrap-started" ] ||

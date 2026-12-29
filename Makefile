@@ -32,7 +32,7 @@ validate:
 	terraform -chdir=external init -backend=false -input=false
 	terraform -chdir=external validate
 	terraform -chdir=external test
-	shellcheck -x scripts/smoke.sh scripts/validate-proxmox.sh proxmox/rebuild/up.sh proxmox/backup/backup.sh
+	shellcheck -x test/boot-talos.sh scripts/smoke.sh scripts/validate-proxmox.sh proxmox/rebuild/up.sh proxmox/backup/backup.sh
 	ansible-playbook -i localhost, ansible/site.yml --syntax-check
 	$(MAKE) preview
 	python3 -m unittest discover -s test
@@ -42,3 +42,7 @@ validate:
 handbook:
 	mkdocs build --strict
 	python3 scripts/handbook.py
+
+.PHONY: test-talos-boot
+test-talos-boot:
+	bash test/boot-talos.sh

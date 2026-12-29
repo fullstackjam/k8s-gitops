@@ -22,7 +22,7 @@ restores data. The public Tunnel and scheduled backups stay off by default.
 | Preflight | Clean checkout at the published revision, readable recovery inputs, expected host and bridges |
 | Terraform | Adopt the existing Tunnel, preserve its ingress and public records, manage two DNS tokens |
 | Infrastructure | Check COS exports, verify artifact hashes, create isolated vmbr1 and three guests with ordered autostart |
-| Bootstrap | Check Talos API and XFS data volumes, initialize etcd once, install Cilium and Hubble |
+| Bootstrap | Check Talos API, both addresses, clock sync and XFS on virtio0, initialize etcd once, install Cilium and Hubble |
 | Recover | Prepare Longhorn and Secrets, restore MongoDB and Kuma, check authenticated Health reads and reconcile Flux |
 
 Flux is initially pinned to the installation commit. After recovery it follows
@@ -43,7 +43,7 @@ Compare the reported snapshot with the recorded ID. Expect three Ready nodes
 with private IPs .11, .12 and .13. Inspect attached volumes and the selected
 Flux revision. A pending public connector is expected before activation.
 The smoke test checks non-public Flux dependencies, certificates, Cilium,
-Hubble Relay, the ingress VIP, five LAN endpoints, Loki and Alloy.
+Hubble Relay, bound Longhorn claims, single-replica volume health, the recovery marker, the ingress VIP, five LAN endpoints, Loki and Alloy.
 
 Check recent Kuma history and a known Health data point against your record.
 For private Kuma access, run

@@ -71,6 +71,11 @@ ssh root@"$PVE_HOST" 'hostname -s && pvesm status'
 make doctor
 ```
 
+Allow DNS and clock synchronization from each guest. This Talos image
+requests time.cloudflare.com. Check NTS key establishment (TCP 4460) and
+NTP (UDP 123) on the guest network. The rebuild waits for synchronized time
+on all three nodes before marking etcd bootstrap started.
+
 The guests need outbound access to image registries, GitHub and release
 assets, Talos Image Factory, package and Helm sources, COS and Cloudflare.
 Test these paths from the server network. A proxy on the Mac covers only the Mac.

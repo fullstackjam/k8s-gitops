@@ -72,6 +72,8 @@ Use the Nix shell or equivalent operator tools from the runbook, then run:
 make validate
 ```
 
+For an optional isolated test of the actual x86 image, see the [Talos boot rehearsal](docs/prepare.md#optional-isolated-boot-rehearsal).
+
 The validator renders the Flux tree and platform charts and checks the
 Kubernetes schemas, Gateway wiring, and storage settings. The
 [Proxmox guide](proxmox/README.md) describes checks against the deployed cluster.
