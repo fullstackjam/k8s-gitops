@@ -4,7 +4,10 @@ The single 32 GiB host allocates 24 GiB to three guests. Leave the
 balance for PVE, ZFS, firmware and QEMU. Each guest has 4 vCPUs with
 host CPU passthrough, 8192 MiB fixed RAM, a 32 GiB OS disk and a
 200 GiB Longhorn disk. VM 101 carries the MongoDB AVX placement label.
-Both disks use local-zfs. No template VM is required.
+Use scsi0 for the system image and virtio0 (VirtIO Block) for data.
+Talos must see the serial in the Disk resource before provisioning.
+A SCSI by-id symlink alone cannot satisfy that selector. The bootstrap
+requires a mounted XFS volume at /var/mnt/longhorn. Both disks use local-zfs. No template VM is required.
 
 Reserve the following MAC addresses on R28S before the first boot.
 

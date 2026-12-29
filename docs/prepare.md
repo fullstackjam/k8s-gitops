@@ -74,3 +74,33 @@ update, replacement or deletion. On subsequent runs expect no changes
 unless the reviewed configuration changed. Do not save plan output in Git.
 
 After the preview, complete the [recovery checklist](recovery.md).
+
+## Optional isolated boot rehearsal
+
+On a workstation with QEMU x86 emulation, talosctl at the pinned version,
+xz, jq, shasum and either genisoimage or macOS hdiutil, set TALOS_IMAGE
+to the absolute path of the nocloud.raw.xz artifact in
+`proxmox/rebuild/artifacts.tsv`. Run `make test-talos-boot`.
+Allow 8 GiB guest memory plus overhead. This test requires sparse file
+support and free loopback ports 55000–55002.
+
+The script checks the image hash, creates disposable keys and boots each
+machine separately with a temporary system disk and a VirtIO Block data
+disk. Restricted user networks provide private DHCP and a loopback-only
+Talos API forward. The test checks hostnames, IPs, disk serials and XFS
+mounts. It does not establish an etcd quorum or install Kubernetes add-ons.
+The real PVE environment must still pass network, time and storage checks.
+
+### Rehearsal evidence
+
+Talos v1.14.9 booted in x86_64 QEMU emulation on an ARM workstation.
+All three configurations passed independently. Each reported the expected
+node name, reserved LAN address, private kubelet IP, LABDATA serial and
+XFS mount. The earlier SCSI data drive exposed a by-id link but no
+Disk serial, leaving the user volume in a failed state. Keep the system
+image on scsi0 and use virtio0 for data.
+
+With external networking disabled the guests waited for clock sync.
+The isolated result only covers the local boot path. Run the
+[installation checks](install.md) on PVE to verify the real leases,
+time service, etcd quorum, Cilium and restored applications.

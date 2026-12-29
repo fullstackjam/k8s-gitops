@@ -1,6 +1,10 @@
 # Sourced by up.sh after all three Talos servers are Ready.
 components=$root/proxmox/components
-kube apply -f - < "$state/artifacts/install.yaml"
+kube apply --server-side --field-manager=cloudlab-rebuild -f - < "$state/artifacts/install.yaml"
+for crd in helmrepositories.source.toolkit.fluxcd.io helmreleases.helm.toolkit.fluxcd.io \
+    gitrepositories.source.toolkit.fluxcd.io kustomizations.kustomize.toolkit.fluxcd.io; do
+    kube wait --for=condition=Established "crd/$crd" --timeout=120s
+done
 for controller in source-controller kustomize-controller helm-controller; do
     kube -n flux-system rollout status "deployment/$controller" --timeout=300s
 done

@@ -24,8 +24,8 @@
       - "'bridge=vmbr0' in config.net0"
       - "'bridge=vmbr1' in config.net1"
       - "'size=32G' in config.scsi0"
-      - "'size=200G' in config.scsi1"
-      - "'serial=LABDATA' ~ vm[0] in config.scsi1"
+      - "'size=200G' in config.virtio0"
+      - "'serial=LABDATA' ~ vm[0] in config.virtio0"
 - name: Wait for the Talos API from the private bridge
   ansible.builtin.wait_for:
     host: "172.29.233.{{ vm[0] | int - 89 }}"

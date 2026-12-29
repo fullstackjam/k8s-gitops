@@ -41,7 +41,7 @@ class TalosGuards(unittest.TestCase):
         vm.parent.mkdir(parents=True)
         vm.write_text("name: talos-100\nnet0: virtio=nic0,bridge=vmbr0\n"
                       "net1: virtio=nic1,bridge=vmbr1\n"
-                      "scsi1: local-zfs:disk,serial=LABDATA100\n")
+                      "virtio0: local-zfs:disk,serial=LABDATA100\n")
         self.assertIn("no matching Talos", self.invoke(GUARD).stderr)
         (self.state / "config").mkdir()
         (self.state / "config/secrets.yaml").write_text("fixture")
@@ -63,3 +63,32 @@ class TalosGuards(unittest.TestCase):
         self.assertNotEqual(rejected.returncode, 0)
         self.assertIn("outcome unknown", rejected.stderr)
         self.assertFalse((self.state / "calls").exists())
+
+    def test_storage_and_network_before_bootstrap(self):
+        checks = SCRIPT[SCRIPT.index("volume_ready() {"):SCRIPT.index('if [ "$stage" != recover ]')]
+        fixture = """
+talos() {
+    case "$3" in
+        volumestatus) echo '{"spec":{"phase":"ready","filesystem":"xfs"}}' ;;
+        mounts) echo '{"spec":{"target":"/var/mnt/longhorn","filesystemType":"xfs"}}' ;;
+        addresses) echo '{"spec":{"address":"172.29.233.11/24"}} {"spec":{"address":"192.168.2.100/24"}}' ;;
+        nodeip) echo '{"spec":{"addresses":["172.29.233.11"]}}' ;;
+        timestatus) echo '{"spec":{"synced":true}}' ;;
+        *) return 1 ;;
+    esac
+}
+volume_ready 172.29.233.11
+network_ready 172.29.233.11 100
+clock_ready 172.29.233.11
+"""
+        result = self.invoke(checks + fixture)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for old, bad in (("ready", "failed"), ("/var/mnt/longhorn", "/wrong"),
+                         ("192.168.2.100", "192.168.2.105"), ("true", "false")):
+            with self.subTest(old=old):
+                self.assertNotEqual(self.invoke(checks + fixture.replace(old, bad, 1)).returncode, 0)
+
+    def test_data_disk_bus_and_identity(self):
+        self.assertIn('--virtio0 "local-zfs:200,serial=LABDATA$vmid"', SCRIPT)
+        self.assertIn('config.virtio0', (ROOT / "ansible/verify.yml").read_text())
+        self.assertIn('virtio-blk-pci,drive=vol,serial=LABDATA$vm', (ROOT / "test/boot-talos.sh").read_text())
