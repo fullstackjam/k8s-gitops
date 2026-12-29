@@ -10,7 +10,7 @@ IDENTITY := identity-init onboard-user reset-password list-users
 $(IDENTITY):
 	@python3 scripts/identity.py $@
 
-OPERATOR := config-home credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
+OPERATOR := setup-ssh config-home credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
 .PHONY: $(OPERATOR) _preflight _init preview smoke-test validate
 $(OPERATOR):
 	@python3 scripts/gitops.py $@
@@ -38,6 +38,7 @@ help:
 	  'make test       Run the isolated operator tests' \
 	  'make check      Run validation and build the offline handbook' \
 	  'make preview    Print the Ansible plan without contacting PVE' \
+	  'make setup-ssh  Authorize the operator key on a fresh PVE host' \
 	  'make up         Provision live resources (also the default target)'
 
 tools:

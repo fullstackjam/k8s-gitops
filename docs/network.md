@@ -62,13 +62,39 @@ challenges publicly resolvable. No WAN port forwards are required.
 - Leave VM and container IDs 100–102 free. Leave vmbr1 to Ansible.
   Leave the installer APT sources unchanged and finish pending network changes.
   No manual repository edits, disk merging or Ubuntu template are required.
-- Install the operator public key for root. Compare the SSH fingerprint
-  shown at the console with the workstation prompt. Reinstallation changes
-  host keys. Replace only the verified obsolete entry.
+
+## Authorize the workstation
+
+On the fresh PVE console, display the server's ED25519 host fingerprint.
+
+```sh
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+On the workstation, unlock the 1Password SSH agent. Verify that SSH uses
+that agent for the new address. Run the following in an interactive terminal.
 
 ```sh
 export PVE_HOST=192.168.2.10
-ssh root@"$PVE_HOST" 'hostname -s && pvesm status'
+make setup-ssh
+```
+
+Confirm the displayed **operator key** matches your 1Password key. If
+multiple keys are offered, select the exact fingerprint from the list with
+`make setup-ssh PVE_KEY_FINGERPRINT='SHA256:...'`. Compare the separate
+**host fingerprint** in the SSH prompt with the console before accepting.
+If the host key changed, stop and verify the reinstallation at the console.
+Only then remove the obsolete entry with `ssh-keygen -R "$PVE_HOST"` and
+repeat the command. Never accept an unexpected host key.
+
+Enter the PVE root password at the OpenSSH prompt if requested. Do not put
+it in Make variables or files. The command preserves existing authorized
+keys and verifies fresh public-key logins without SSH connection sharing.
+It does not change password authentication or the Talos guests.
+If the normal login fails with many identities, restrict the keys offered
+to this host in the SSH agent configuration and retry.
+
+```sh
 make doctor
 ```
 

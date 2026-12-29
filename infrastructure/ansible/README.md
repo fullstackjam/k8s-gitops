@@ -23,8 +23,10 @@ patching the PVE UI with remote scripts.
 ## Prepare once on the workstation
 
 Install the 1Password CLI v2 separately and use the existing 1Password SSH
-agent for the PVE operator key. Authorize its public key on PVE and verify the
-SSH host fingerprint at the console. The wrapper uses batch mode and strict
+agent for the PVE operator key. Follow the [first login guide](../../docs/network.md#authorize-the-workstation)
+and run `make setup-ssh` after installing PVE. The command uses the
+SSH agent selected by OpenSSH for `PVE_HOST`. It does not use the archive
+field `SSH_PUBLIC` or require a recovery seed. The wrapper uses batch mode and strict
 host verification. Run from the repository root with `make tools` or the
 [equivalent operator tools](../../nix/README.md). Run `make preview` and `make validate`
 without any credentials. Validation downloads public artifacts.
