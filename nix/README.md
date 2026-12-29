@@ -32,6 +32,8 @@ See the [operator runbook](../ansible/README.md) for live commands.
 - [Terraform](terraform.nix) uses official release binaries. Update all
   four archive hashes with the CLI version. The provider lock in
   `external/` is separate. Validation reads it with the COS backend disabled.
+  After an intentional provider change, refresh all platform checksums with
+  `terraform -chdir=external providers lock -platform=darwin_arm64 -platform=darwin_amd64 -platform=linux_amd64 -platform=linux_arm64`.
 - Run `nix flake check --no-build --all-systems --no-update-lock-file`
   to evaluate all four platforms. CI executes the operator and docs
   shells on Linux and macOS. The QEMU rehearsal is opt-in.
