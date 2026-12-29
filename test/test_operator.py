@@ -18,7 +18,12 @@ class Operator(unittest.TestCase):
         self.log = self.home / "calls"
         self.env = dict(PATH=str(self.home), HOME=str(self.home), K8S_GITOPS_HOME=str(self.home),
                         KUBECONFIG="forbidden", LOG=str(self.log))
-        for name in ("age", "age-keygen", "sops", "make"):
+        # Nix wraps Python to expose its packages. Preserve just those import
+        # paths when the fixture launches the unwrapped sys.executable.
+        self.env["PYTHONPATH"] = os.pathsep.join(
+            path for path in sys.path if Path(path).name in {"site-packages", "dist-packages"}
+        )
+        for name in ("age", "age-keygen", "sops", "make", "sh"):
             (self.home / name).symlink_to(shutil.which(name))
         (self.home / "python3").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
         (self.home / "python3").chmod(0o700)
@@ -99,7 +104,7 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
     def prepare_seed(self):
         import io
         import tarfile
-        for name in ("cut", "env", "sh", "uname"):
+        for name in ("cut", "env", "uname"):
             (self.home / name).symlink_to(shutil.which(name))
         key = subprocess.check_output(["age-keygen"], stderr=subprocess.DEVNULL)
         self.env.update(FIXTURE=key.decode(), ACTIVATE="1")
