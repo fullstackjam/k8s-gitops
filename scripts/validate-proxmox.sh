@@ -83,6 +83,12 @@ helm template monitoring kube-prometheus-stack --namespace cloudlab-lab --kube-v
   --repo "$(yq -e '.spec.url' proxmox/components/cloudlab-monitoring/source.yaml)" \
   --version "$(yq -e '.spec.chart.spec.version' proxmox/components/cloudlab-monitoring/monitoring.yaml)" \
   -f "$work/monitoring-values.yaml" > "$work/monitoring.yaml"
+monitors=$(yq -r 'select(.kind == "ServiceMonitor") | .metadata.name' "$work/monitoring.yaml")
+grep -q 'apiserver' <<< "$monitors"
+if grep -Eq 'kube-(controller-manager|scheduler)$' <<< "$monitors"; then
+  echo "Unexpected loopback-only Talos scrape target" >&2
+  exit 1
+fi
 grep -q 'name: grafana-oidc' "$work/monitoring.yaml"
 grep -q 'url: http://loki:3100' "$work/monitoring.yaml"
 test "$(yq -e 'select(.kind == "DaemonSet" and .metadata.labels."app.kubernetes.io/name" == "prometheus-node-exporter") | .metadata.namespace' "$work/monitoring.yaml")" = node-agents
