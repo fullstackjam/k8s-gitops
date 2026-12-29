@@ -102,8 +102,7 @@ test "$(yq -e 'select(.kind == "DaemonSet" and .metadata.labels."app.kubernetes.
 kubeconform -strict -summary -kubernetes-version 1.35.0 \
   -skip CustomResourceDefinition,Gateway,GatewayClass,HTTPRoute,GitRepository,HelmRepository,HelmRelease,Kustomization,Certificate,ClusterIssuer,SecretStore,ExternalSecret,CiliumLoadBalancerIPPool,CiliumL2AnnouncementPolicy,Issuer \
   "$work/sync.yaml" "$work/cluster.yaml" "$work/traefik.yaml" "$work/longhorn.yaml" \
-  "$work"/{cert-manager,external-dns,external-secrets,dex,dex-enrolled,alloy,loki,metrics-server,kubelet-csr-approver,cilium,descheduler}.yaml \
-  tests/fixtures/smoke-to-longhorn.yaml
+  "$work"/{cert-manager,external-dns,external-secrets,dex,dex-enrolled,alloy,loki,metrics-server,kubelet-csr-approver,cilium,descheduler}.yaml
 
 test "$(yq -e 'select(.kind == "Service" and .spec.type == "NodePort") | .spec.ports[] | .nodePort' "$work/traefik.yaml")" = 30080
 test "$(yq -e 'select(.kind == "Gateway") | .metadata.name' "$work/traefik.yaml")" = lab
@@ -113,6 +112,7 @@ test "$(yq -Ne 'select(.kind == "PersistentVolumeClaim") | .spec.storageClassNam
 
 test "$(yq -e 'select(.kind == "PersistentVolumeClaim" and .metadata.name == "smoke-longhorn") | .spec.storageClassName' "$work/cluster.yaml")" = longhorn
 test "$(yq -e 'select(.kind == "Deployment" and .metadata.name == "smoke") | .spec.template.spec.volumes[] | select(.name == "data") | .persistentVolumeClaim.claimName' "$work/cluster.yaml")" = smoke-longhorn
+test "$(yq -e 'select(.kind == "Deployment" and .metadata.name == "smoke") | .spec.template.spec.containers[] | select(.name == "http") | .volumeMounts[] | select(.name == "data") | .mountPath' "$work/cluster.yaml")" = /data
 storageclass=$(yq -e 'select(.kind == "ConfigMap" and .metadata.name == "longhorn-storageclass") | .data["storageclass.yaml"]' "$work/longhorn.yaml")
 test "$(yq -e '.parameters.numberOfReplicas' <<< "$storageclass")" = 1
 settings=$(yq -e 'select(.kind == "ConfigMap" and .metadata.name == "longhorn-default-setting") | .data["default-setting.yaml"]' "$work/longhorn.yaml")

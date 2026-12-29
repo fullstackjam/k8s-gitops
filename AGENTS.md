@@ -17,7 +17,7 @@ the architecture, service inventory, and operating guides.
 | `infrastructure/proxmox/pve/` | Proxmox host inventory and VM autostart policy |
 | `infrastructure/talos/` | NoCloud machine configuration, extensions and Cilium |
 | `infrastructure/proxmox/backup/` | COS backup program and systemd units |
-| `tests/` | Operator tests, boot rehearsal and validation fixtures |
+| `tests/` | Operator tests and boot rehearsal |
 | `docs/` | GitHub Pages source |
 
 ## Verify changes
