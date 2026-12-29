@@ -33,7 +33,10 @@ for i, row in enumerate(inventory):
     node = by_kind["KubeNodeConfig"]
     require(node["nodeIP"]["validSubnets"] == [private+"/32"] and not node.get("taints"), "Unschedulable node")
     require(("lab.k8s-gitops/avx" in node["labels"]) == (vm == "101"), "Mongo placement drift")
-    require(not {"UnattendedInstallConfig", "KubeProxyConfig", "KubeFlannelCNIConfig"}.intersection(by_kind),
+    require([d for d in docs if d.get("kind") == "KubeProxyConfig"] ==
+            [{"apiVersion": "v1alpha1", "kind": "KubeProxyConfig", "enabled": False}],
+            "Talos defaults to kube-proxy unless explicitly disabled")
+    require(not {"UnattendedInstallConfig", "KubeFlannelCNIConfig"}.intersection(by_kind),
             "Unexpected installer or conflicting network component")
     links = {d["name"]: d for d in docs if d.get("kind") == "LinkConfig"}
     require(links["backend"]["addresses"] == [{"address": private+"/24"}], "Wrong node address")

@@ -47,6 +47,7 @@ def configure(base, vm, name):
         documents.append(doc("LinkAliasConfig", name=alias,
                              selector={"match": f'mac(link.permanent_addr) == "{mac}"'}))
     documents += [
+        doc("KubeProxyConfig", enabled=False),
         doc("HostnameConfig", hostname=name),
         doc("LinkConfig", name="lan", up=True),
         doc("DHCPv4Config", name="lan", clientIdentifier="mac"),
