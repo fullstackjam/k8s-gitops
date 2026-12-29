@@ -25,7 +25,8 @@ device. Keep the age identity in 1Password and retain independent recovery acces
 ## One-command rebuild
 
 Follow the [operator runbook](../../ansible/README.md) on the workstation.
-Ansible verifies the host and Git revision and runs the three stages of
+Ansible verifies the host, [prepares PVE](../../ansible/README.md#host-initialization),
+checks the Git revision and runs the three stages of
 `up.sh`. A previous four-file archive is sufficient as input to Ansible.
 The low-level host script additionally requires the generated `platform.json`
 and the adjusted Alertmanager configuration. Do not run it against a bare

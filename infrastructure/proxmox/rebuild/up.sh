@@ -44,6 +44,7 @@ mac() { printf '02:29:23:30:0%s:%02d' "$1" "$(($2 - 100))"; }
 guest_ip() { printf '172.29.233.%s' "$(($1 - 89))"; }
 if [ "$plan" -eq 1 ]; then
     printf 'PVE pve / local-zfs / existing LAN bridge vmbr0 / isolated bridge vmbr1 (172.29.233.1/24)\n'
+    printf 'PVE 9 / Trixie: check ZFS and ISO storage, configure signed USTC sources, timezone and host tools\n'
     while read -r vmid name order; do
         printf '%s %s %s management %s DHCP 4 vCPU / 8 GiB / 32+200 GiB / autostart order %s\n' "$vmid" "$name" "$(guest_ip "$vmid")" "$(mac 0 "$vmid")" "$order"
     done < "$inventory"
@@ -92,20 +93,10 @@ while read -r vmid name order <&3; do
     fi
 done 3< "$inventory"
 
-for tool in curl jq restic python3 genisoimage xz python-yaml; do
-    if [ "$tool" = python-yaml ]; then
-        if python3 -c 'import yaml' >/dev/null 2>&1; then continue; fi
-    fi
-    if ! command -v "$tool" >/dev/null; then
-        debian_sources=/etc/apt/sources.list.d/debian.sources
-        [ -s "$debian_sources" ] || die "Configure the Debian base package sources before rebuilding."
-        apt_options=(-o "Dir::Etc::sourcelist=$debian_sources" -o 'Dir::Etc::sourceparts=-')
-        apt-get "${apt_options[@]}" update
-        DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y \
-            ca-certificates curl jq genisoimage python3 python3-yaml restic xz-utils
-        break
-    fi
+for tool in curl jq restic python3 genisoimage xz; do
+    command -v "$tool" >/dev/null || die "Missing $tool. Run the Ansible host initialization via make up."
 done
+python3 -c 'import yaml' || die "Missing python3-yaml. Run make up."
 
 install -d -m 0700 "$state/artifacts" "$state/restore"
 backup_id=$(python3 "$rebuild/recovery.py" prepare "$seed" "$state/restore" "$snapshot")

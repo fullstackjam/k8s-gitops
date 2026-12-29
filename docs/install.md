@@ -21,6 +21,7 @@ restores data. The public Tunnel and scheduled backups stay off by default.
 | --- | --- |
 | Preflight | Clean checkout at the published revision, readable recovery inputs, expected host and bridges |
 | Terraform | Adopt the existing Tunnel, preserve its ingress and public records, manage two DNS tokens |
+| Host preparation | Validate signed mirrors, disable enterprise feeds, install prerequisites and set the timezone |
 | Infrastructure | Check COS exports, verify artifact hashes, create isolated vmbr1 and three guests with ordered autostart |
 | Bootstrap | Check Talos API, both addresses, clock sync and XFS on virtio0, initialize etcd once, install Cilium and Hubble |
 | Recover | Prepare Longhorn and Secrets, restore MongoDB and Kuma, check authenticated Health reads and reconcile Flux |

@@ -1,11 +1,24 @@
 # Rebuild from the operator workstation
 
-Use a standalone, freshly installed Proxmox host named `pve`, an installer
+Use a standalone, freshly installed Proxmox VE 9 host named `pve`, an installer
 bridge `vmbr0`, and active ZFS storage `local-zfs`. Reserve the PVE management
 address on the router. Check the SSH host key at the console and enable
 root SSH access with your operator public key. Keep SSH host verification on.
 The private bridge uses 172.29.233.0/24 regardless of the management subnet.
 The three guests need direct internet access for packages, charts and images.
+
+## Host initialization
+
+Leave the Trixie installer repositories in place. The `guard` tag performs
+read-only checks before Terraform, including the [source plan](files/pve_sources.py).
+The [initialization tasks](initialize.yml) run on `make up` and `make rebuild`
+before the remote Git checkout. `make activate` skips initialization.
+See [PVE installation and recovery](../../docs/network.md#automatic-host-preparation).
+
+Keep `local` for ISO media and `local-zfs` for VM images. The old LVM
+consolidation procedure does not apply to this installation. Talos NoCloud
+media replaces the Ubuntu template. Avoid granting setuid to turbostat or
+patching the PVE UI with remote scripts.
 
 ## Prepare once on the workstation
 
