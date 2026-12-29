@@ -12,8 +12,14 @@
 
 A reachable issuer does not imply working SSO. Initialize Kanidm privately
 and enroll a confidential client named `dex` with PKCE and the exact redirect
-URI `https://dex.lab.fullstackjam.com/callback`. Map openid, profile, email and
-groups. Store its secret in 1Password and add the KANIDM_CLIENT reference.
+URI `https://dex.lab.fullstackjam.com/callback`. Require S256 PKCE and map openid, profile, email
+and groups to the empty group `cloudlab_dex_users`. Keep membership empty
+until a specific user is approved. Store the client secret in 1Password
+and add the KANIDM_CLIENT reference only after registering the client on
+this instance. A fresh Kanidm database needs a new registration even if
+the old secret is still in the vault. Both the browser and the pods must
+resolve the issuer names. Verify the Grafana login redirects through Dex
+to Kanidm with S256 on both requests. Keep Grafana sign-up disabled.
 Run `make rebuild` on the same managed host. Confirm an existing Grafana user
 can sign in before relying on SSO. Preserve administrator access throughout.
 
