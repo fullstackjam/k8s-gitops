@@ -7,7 +7,7 @@ dedicated VM disks.
 
 ## Rebuild checklist
 
-**The current k3s deployment follows `redesign/proxmox`. Keep it separate.**
+**Keep the legacy k3s branch `redesign/proxmox` separate.**
 Use this checkout only for a fresh Talos installation. Bare `make` runs live
 provisioning. Start with the [operator checklist](docs/index.md).
 
@@ -65,13 +65,22 @@ one command after installing Proxmox VE.
 The cluster runs Homepage, whoami, Uptime Kuma, Health Auto Export with
 MongoDB, and Grafana, Prometheus, and Alertmanager. n8n starts with a fresh volume and [private owner setup](kubernetes/operations.md#private-n8n-setup).
 
-## Validate a change
+## Development environment
 
-Use the Nix shell or equivalent operator tools from the runbook, then run:
+Start from a clean checkout with Git and Nix (flakes enabled). The
+[locked tools](nix/README.md) support macOS and Linux on ARM64 and x86-64.
+Use the same entry points as CI without a PVE host or cloud credentials.
 
 ```sh
-make validate
+make tools
+make help
+make check
 ```
+
+For a single command use `nix develop --no-update-lock-file -c make check`.
+For documentation alone use `nix develop .#docs --no-update-lock-file -c make handbook`.
+Install 1Password CLI separately before live operations. Never run bare
+`make` for validation. It still defaults to `make up`.
 
 For an optional isolated test of the actual x86 image, see the [Talos boot rehearsal](docs/prepare.md#optional-isolated-boot-rehearsal).
 
