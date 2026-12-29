@@ -38,7 +38,7 @@ jobs:
         if: runner.os == 'Linux'
         run: nix develop --no-update-lock-file -c actionlint
       - name: Validate the stack
-        run: nix develop --no-update-lock-file -c make validate
+        run: nix develop --no-update-lock-file -c make -k validate
       - name: Build the recovery handbook
         run: nix develop .#docs --no-update-lock-file -c make handbook
       - name: Check tracked files
