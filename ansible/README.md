@@ -27,7 +27,11 @@ export PVE_HOST=192.168.2.10
 Use the matching clean published branch. After merge BRANCH defaults to master.
 Edit the private copy of [refs.env.example](refs.env.example). Use only
 `op://vault-id/item-id/field-id` references without spaces or quotes.
-Use trusted IDs from your own account. No vault or item is created. The
+Use trusted IDs from your own account. The Make targets never write to the vault. Keep a private copy of the
+reference map in 1Password for workstation recovery. When restoring this map,
+replace the example file instead of appending duplicate lines. Run
+`make credentials` to list missing keys by command. This local inventory
+does not resolve secrets, verify authorization or contact a cluster. The
 wrapper resolves only the selected references through `op run`. Keep this
 directory outside Git on encrypted storage. Do not pass secrets to Make.
 
@@ -35,7 +39,8 @@ directory outside Git on encrypted storage. Do not pass secrets to Make.
 | --- | --- |
 | AGE_IDENTITY | Multiline age private identity matching the archive. Keep independent recovery access. |
 | SOURCE_CONFIG | Self-contained kubeconfig text for the explicit export source, with embedded credentials. Verify its endpoint before backup. |
-| BACKUP_ENV | Original multiline backup.env text with RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. |
+| RESTIC_REPOSITORY, RESTIC_PASSWORD | Existing CloudLab repository URL and its original encryption password. |
+| AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY | COS object credentials restricted to the backup prefix. |
 | SSH_PUBLIC | One SSH public key line for recovery format compatibility. No guest SSH. |
 | STATE_BUCKET, STATE_REGION | Dedicated private Terraform COS backend, including bucket app ID. |
 | TENCENTCLOUD_SECRET_ID, TENCENTCLOUD_SECRET_KEY | Credentials for that backend. |
@@ -48,6 +53,30 @@ Clean up any remnants after an abrupt interruption. A SOPS-encrypted settings
 cache retains bcrypt hashes. The next preflight refreshes it from 1Password.
 Ansible copies only the restricted bundle to /root/cloudlab-seed. Protect it,
 /var/lib/cloudlab-talos, NoCloud media and Terraform state.
+
+## Consolidate archived CloudLab inputs
+
+Use one reference map for the former CloudLab deployment and this repository.
+Keep the original age identity, restic password, repository and Tunnel ID.
+Replace any old BACKUP_ENV reference with the four individual restic fields.
+The export builds the systemd environment file in private temporary storage.
+A verified seed includes a frozen copy for offline recovery. Refresh it after
+rotating backup access. An existing seed remains readable.
+
+- Only `make backup` resolves the source administrator kubeconfig. If its
+  endpoint is loopback, establish the original source API forward separately.
+  The Talos tunnel targets a different cluster. Retire the source credential
+  after migration according to the source owner's policy.
+- Preflight uses the encrypted seed and platform references. Existing Health,
+  Grafana admin, alerting and Tunnel connector Secrets come from that seed.
+  The new Grafana client secret is independent of the admin login.
+- Terraform plan and apply require the dedicated state credentials and
+  Cloudflare management token. Do not reuse the retired global API key,
+  connector token or CVM keys. The wrapper rejects identical references for
+  corresponding COS backup and state keys. Confirm actual IAM scopes separately.
+- Rebuild and activation read Terraform outputs using state credentials.
+  Neither requires a Cloudflare management token or the source kubeconfig.
+  Legacy InfluxDB, archived n8n keys and bare-metal kubeconfigs are excluded.
 
 ## Before erasing the source
 

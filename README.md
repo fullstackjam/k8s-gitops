@@ -8,7 +8,7 @@ dedicated VM disks.
 ## Start here
 
 From the operator workstation, use the [Ansible and Terraform runbook](ansible/README.md).
-Configure the private 1Password references and run `make backup` before wiping
+Check the private 1Password map with `make credentials` and run `make backup` before wiping
 the source. Review `make router` output. On a fresh host run `make doctor`,
 `make plan`, `make up` and `make verify`. Public activation is a separate step.
 The default `make` target is a **live rebuild**. `make validate` runs local checks.

@@ -14,9 +14,22 @@ import tempfile
 HOME = Path(os.environ.get("CLOUDLAB_HOME", "~/.config/cloudlab")).expanduser().resolve()
 HOST = os.environ.get("PVE_HOST") or "192.168.2.10"
 DNS = {**{x: "192.168.2.200" for x in ("draw", "speedtest", "ntfy", "dex")}, "auth": "192.168.2.100"}
-CLOUD = "TENCENTCLOUD_SECRET_ID TENCENTCLOUD_SECRET_KEY CLOUDFLARE_API_TOKEN TF_VAR_account_id TF_VAR_tunnel_id STATE_BUCKET STATE_REGION".split()
+STATE = "TENCENTCLOUD_SECRET_ID TENCENTCLOUD_SECRET_KEY STATE_BUCKET STATE_REGION".split()
+CLOUDFLARE = "CLOUDFLARE_API_TOKEN TF_VAR_account_id TF_VAR_tunnel_id".split()
 PLATFORM = "AGE_IDENTITY GRAFANA_CLIENT NTFY_PUBLISHER NTFY_SUBSCRIBER".split()
-SOURCE = "AGE_IDENTITY SOURCE_CONFIG BACKUP_ENV SSH_PUBLIC".split()
+RESTIC = "RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY".split()
+SOURCE = ["AGE_IDENTITY", "SOURCE_CONFIG", "SSH_PUBLIC"] + RESTIC
+GROUPS = {
+    "backup": SOURCE,
+    "init": STATE,
+    "plan": STATE + CLOUDFLARE,
+    "external": STATE + CLOUDFLARE,
+    "preflight": PLATFORM,
+    "doctor": STATE + CLOUDFLARE + PLATFORM,
+    "up": STATE + CLOUDFLARE + PLATFORM,
+    "rebuild": STATE + PLATFORM,
+    "activate": STATE + PLATFORM,
+}
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes"]
 TARGET = "root@" + HOST
 CONTROL = str(HOME / "api.sock")
@@ -47,22 +60,31 @@ def router():
 
 
 def inject(action):
-    keys = SOURCE if action == "backup" else CLOUD.copy()
-    if action in ("doctor", "up", "rebuild", "activate", "preflight"):
-        keys += PLATFORM
     refs = {}
-    for line in (HOME / "refs.env").read_text().splitlines():
+    file = HOME / "refs.env"
+    for line in file.read_text().splitlines() if file.exists() else []:
         if not line.strip() or line.startswith("#"):
             continue
         key, _, value = line.partition("=")
         require(key not in refs and re.fullmatch(r"op://[^/\s]+/[^/\s]+/[^\s]+", value),
                 "Use unique NAME=op://vault/item/field references only")
-        refs[key] = value
+        if not value.startswith("op://VAULT/ITEM/"):
+            refs[key] = value
+    require("BACKUP_ENV" not in refs, "Replace BACKUP_ENV with four restic references per ansible/README.md")
+    for backup_key, state_key in zip(RESTIC[2:], STATE[:2]):
+        if backup_key in refs:
+            require(refs[backup_key] != refs.get(state_key), "Separate COS backup and Terraform state credentials")
+    if action == "credentials":
+        for name, group in GROUPS.items():
+            missing = [k for k in group if k not in refs]
+            print(name, "missing " + ", ".join(missing) if missing else "references configured")
+        return
+    keys = GROUPS[action].copy()
     if "KANIDM_CLIENT" in refs and "GRAFANA_CLIENT" in keys:
         keys.append("KANIDM_CLIENT")
     for key in keys:
         require(key in refs, "Missing reference for " + key)
-    managed = set(CLOUD + PLATFORM + SOURCE + ["KANIDM_CLIENT", "KUBECONFIG", "SOPS_AGE_KEY"])
+    managed = set(STATE + CLOUDFLARE + PLATFORM + SOURCE + ["KANIDM_CLIENT", "KUBECONFIG", "SOPS_AGE_KEY"])
     env = {k: v for k, v in os.environ.items() if k not in managed and not v.startswith("op://")}
     env.update({key: refs[key] for key in keys})
     os.execvpe("op", ["op", "run", "--", sys.executable, __file__, action, *keys], env)
@@ -71,7 +93,14 @@ def inject(action):
 def backup(tmp, values, recipient):
     seed = tmp / "cloudlab-seed"
     args = []
-    for key, flag in zip(SOURCE[1:], ("kubeconfig", "backup-env", "ssh-pub")):
+    backup_env = []
+    for key in RESTIC:
+        value = values[key]
+        require(value and not any(x in value for x in ("\n", "\r", "\x00", "'", "\\")),
+                "Invalid backup field " + key)
+        backup_env.append(f"{key}='{value}'")
+    values["BACKUP_ENV"] = "\n".join(backup_env)
+    for key, flag in (("SOURCE_CONFIG", "kubeconfig"), ("BACKUP_ENV", "backup-env"), ("SSH_PUBLIC", "ssh-pub")):
         path = tmp / key
         path.write_text(values[key].rstrip() + "\n")
         args.extend(["--" + flag, path])
@@ -178,25 +207,25 @@ def main(action, keys):
                 doctor()
             credentials = {key: values.pop(key, "") for key in PLATFORM[1:] + ["KANIDM_CLIENT"]}
             run("python3", "scripts/seed.py", "check", env={**os.environ, **credentials})
-        backend = tmp / "state.tfbackend"
-        backend.write_text("".join(f"{key} = {json.dumps(values.pop('STATE_' + key.upper()))}\n"
-                                   for key in ("bucket", "region")))
-        os.environ["TF_BACKEND"] = str(backend)
         if action in ("doctor", "up", "rebuild", "activate", "preflight"):
             run("make", "_preflight")
         if action in ("doctor", "preflight"):
             return
+        backend = tmp / "state.tfbackend"
+        backend.write_text("".join(f"{key} = {json.dumps(values.pop('STATE_' + key.upper()))}\n"
+                                   for key in ("bucket", "region")))
+        os.environ["TF_BACKEND"] = str(backend)
         os.environ.update(values)
         run("make", "_init")
         if action in ("plan", "external", "up"):
             run("terraform", "-chdir=external", "plan" if action == "plan" else "apply", "-input=false" if action == "plan" else "-input=true")
         if action in ("up", "rebuild", "activate"):
-            for key in CLOUD[2:5]:
+            for key in CLOUDFLARE:
                 os.environ.pop(key, None)
             os.environ["ACTIVATE"] = str(int(action == "activate"))
             run("ansible-playbook", "-i", HOST + ",", "ansible/site.yml")
             if action == "activate":
-                for key in CLOUD[:2]:
+                for key in STATE[:2]:
                     os.environ.pop(key, None)
                 verify(True)
 
