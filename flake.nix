@@ -16,7 +16,7 @@
             packages = with pkgs; [
               age ansible curl fluxcd git gnumake jq kubeconform kubectl
               kubernetes-helm openssh restic shellcheck sops perl terraform yq-go
-              (python3.withPackages (ps: [ ps.bcrypt ps.pyyaml ps.jsonschema ]))
+              (python3.withPackages (ps: [ ps.bcrypt ps.pyyaml ps.jsonschema ps.markdown ps.mkdocs ps.mkdocs-material ]))
             ];
           };
         });

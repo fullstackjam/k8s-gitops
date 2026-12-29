@@ -24,7 +24,7 @@ the architecture, service inventory, and operating guides.
 - Use `make validate` for local tests and `make preview` for a host-free Ansible preview.
 - Run `./scripts/validate-proxmox.sh` from the repository root. It requires Flux,
   kubectl, Helm, Mike Farah's yq, kubeconform, PyYAML and jsonschema.
-- Run `mkdocs build --strict` for GitHub Pages changes.
+- Run `make handbook` for GitHub Pages changes. It runs strict MkDocs and verifies offline links.
 - For rebuild changes, run `bash proxmox/rebuild/up.sh --plan` and validate shell syntax.
 - For live verification, follow the checks in
   [proxmox/README.md](proxmox/README.md) with an explicit Proxmox kubeconfig.
@@ -37,6 +37,7 @@ the architecture, service inventory, and operating guides.
 - `make`, `make up`, `make external` and `make rebuild` change remote resources.
 - Ask before running mutating live commands, changing Flux's deployed source,
   or pushing directly to `master`.
+- `make check-backup` reads COS with the archived credentials. `make backup` also reads the source cluster.
 - Keep kubeconfigs, tokens, plaintext Secrets, backups, and backup credentials
   outside Git.
 - Write docs, comments, and commits in English. Use Conventional Commits.

@@ -1,3 +1,4 @@
+mock_provider "cloudflare" { alias = "provisioner" }
 mock_provider "cloudflare" {
   mock_data "cloudflare_dns_record" {
     defaults = {
@@ -23,16 +24,17 @@ override_module {
   }
 }
 variables {
-  account_id = "dddddddddddddddddddddddddddddddd"
-  tunnel_id  = "01234567-89ab-cdef-0123-456789abcdef"
+  token_provisioner = "fixture"
+  account_id        = "dddddddddddddddddddddddddddddddd"
+  tunnel_id         = "01234567-89ab-cdef-0123-456789abcdef"
 }
 
 run "cloudlab" {
   command = plan
   assert {
-    condition = length(cloudflare_api_token.dns) == 2 && alltrue([
-      for token in cloudflare_api_token.dns :
-      one(token.policies).resources == jsonencode({ "com.cloudflare.api.account.zone.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" = "*" })
+    condition = length(cloudflare_account_token.dns) == 2 && alltrue([
+      for token in cloudflare_account_token.dns :
+      token.account_id == var.account_id && one(token.policies).resources == jsonencode({ "com.cloudflare.api.account.zone.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" = "*" })
     ])
     error_message = "Tokens must be restricted to the selected zone."
   }

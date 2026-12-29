@@ -190,3 +190,11 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
         calls = self.log.read_text()
         self.assertNotIn("terraform -chdir=external apply", calls)
         self.assertIn("ansible-playbook -i 192.168.2.10, ansible/site.yml 0", calls)
+
+    def test_rehearsal_only_requests_age(self):
+        from scripts.cloudlab import GROUPS
+        self.assertEqual(GROUPS["check-backup"], ["AGE_IDENTITY"])
+        self.assertNotIn("TF_VAR_token_provisioner", GROUPS["rebuild"])
+        self.assertNotIn("TF_VAR_token_provisioner", GROUPS["activate"])
+        self.assertIn("TF_VAR_token_provisioner", GROUPS["plan"])
+        self.assertIn("TF_VAR_token_provisioner", GROUPS["up"])

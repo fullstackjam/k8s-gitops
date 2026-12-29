@@ -44,7 +44,8 @@ directory outside Git on encrypted storage. Do not pass secrets to Make.
 | SSH_PUBLIC | One SSH public key line for recovery format compatibility. No guest SSH. |
 | STATE_BUCKET, STATE_REGION | Dedicated private Terraform COS backend, including bucket app ID. |
 | TENCENTCLOUD_SECRET_ID, TENCENTCLOUD_SECRET_KEY | Credentials for that backend. |
-| CLOUDFLARE_API_TOKEN, TF_VAR_account_id, TF_VAR_tunnel_id | Management token and existing IDs per [external access](../external/README.md). |
+| CLOUDFLARE_API_TOKEN, TF_VAR_account_id, TF_VAR_tunnel_id | Read-only Tunnel, zone and DNS token and existing IDs per [external access](../external/README.md). |
+| TF_VAR_token_provisioner | Existing account token provisioner for the aliased provider. Keep separate from read-only access. |
 | GRAFANA_CLIENT, NTFY_PUBLISHER, NTFY_SUBSCRIBER | Three independent random passwords in 1Password. Use 32 URL-safe characters each. |
 | KANIDM_CLIENT | Optional Dex secret after enrollment. Omit for a fresh identity database. |
 
@@ -71,7 +72,7 @@ rotating backup access. An existing seed remains readable.
   Grafana admin, alerting and Tunnel connector Secrets come from that seed.
   The new Grafana client secret is independent of the admin login.
 - Terraform plan and apply require the dedicated state credentials and
-  Cloudflare management token. Do not reuse the retired global API key,
+  Cloudflare read and account provisioning tokens. Do not reuse the retired global API key,
   connector token or CVM keys. The wrapper rejects identical references for
   corresponding COS backup and state keys. Confirm actual IAM scopes separately.
 - Rebuild and activation read Terraform outputs using state credentials.
@@ -79,6 +80,8 @@ rotating backup access. An existing seed remains readable.
   Legacy InfluxDB, archived n8n keys and bare-metal kubeconfigs are excluded.
 
 ## Before erasing the source
+
+Run `make check-backup` with an existing seed to rehearse COS reads without a source connection. See the [wipe checklist](../docs/recovery.md).
 
 Run `make backup` while the source is available. This reads selected Kubernetes
 Secrets and Kuma accounts from SOURCE_CONFIG. It downloads an **existing** COS

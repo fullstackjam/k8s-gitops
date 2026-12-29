@@ -5,7 +5,7 @@ export ACTIVATE ?= 0
 export PVE_HOST
 export OLD_OFFLINE
 export CLOUDLAB_HOME ?= $(HOME)/.config/cloudlab
-OPERATOR := credentials up backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
+OPERATOR := credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
 .PHONY: $(OPERATOR) _preflight _init preview smoke-test validate
 $(OPERATOR):
 	@python3 scripts/cloudlab.py $@
@@ -26,6 +26,7 @@ _init:
 smoke-test:
 	./scripts/smoke.sh
 
+validate: export TF_DATA_DIR := $(CURDIR)/external/.terraform-validation
 validate:
 	terraform -chdir=external fmt -check -recursive
 	terraform -chdir=external init -backend=false -input=false
@@ -36,3 +37,8 @@ validate:
 	$(MAKE) preview
 	python3 -m unittest discover -s test
 	./scripts/validate-proxmox.sh
+
+.PHONY: handbook
+handbook:
+	mkdocs build --strict
+	python3 scripts/handbook.py

@@ -1,3 +1,13 @@
+variable "token_provisioner" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+provider "cloudflare" {
+  alias     = "provisioner"
+  api_token = var.token_provisioner
+}
+
 variable "account_id" {
   type = string
 }
@@ -48,12 +58,16 @@ data "cloudflare_dns_record" "public" {
 }
 
 module "permissions" {
-  source = "./modules/permissions"
+  providers  = { cloudflare = cloudflare.provisioner }
+  source     = "./modules/permissions"
+  account_id = var.account_id
 }
 
-resource "cloudflare_api_token" "dns" {
-  for_each = toset(["external-dns", "cert-manager"])
-  name     = "cloudlab-${each.key}"
+resource "cloudflare_account_token" "dns" {
+  provider   = cloudflare.provisioner
+  account_id = var.account_id
+  for_each   = toset(["external-dns", "cert-manager"])
+  name       = "cloudlab-${each.key}"
   policies = [{
     effect            = "allow"
     permission_groups = [for name in ["Zone Read", "DNS Write"] : { id = module.permissions.zone[name] }]
@@ -66,5 +80,5 @@ resource "cloudflare_api_token" "dns" {
 
 output "dns_tokens" {
   sensitive = true
-  value     = { for name, token in cloudflare_api_token.dns : name => token.value }
+  value     = { for name, token in cloudflare_account_token.dns : name => token.value }
 }

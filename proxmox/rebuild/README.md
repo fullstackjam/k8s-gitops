@@ -6,6 +6,10 @@ R28S, use LAN `192.168.2.0/24`, gateway `192.168.2.1`, and DHCP for the guest
 management interfaces. The installer-selected management address of PVE stays
 in service throughout this process.
 
+Keep the [day-of checklist](../../docs/index.md) open. Run `make handbook` for
+an offline copy and use the [failure guide](../../docs/troubleshoot.md)
+before retrying a partial installation.
+
 ## Keep the recovery inputs off the host
 
 Before reinstalling, export an up-to-date recovery seed from the working cluster.

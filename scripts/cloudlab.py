@@ -15,12 +15,13 @@ HOME = Path(os.environ.get("CLOUDLAB_HOME", "~/.config/cloudlab")).expanduser().
 HOST = os.environ.get("PVE_HOST") or "192.168.2.10"
 DNS = {**{x: "192.168.2.200" for x in ("draw", "speedtest", "ntfy", "dex")}, "auth": "192.168.2.100"}
 STATE = "TENCENTCLOUD_SECRET_ID TENCENTCLOUD_SECRET_KEY STATE_BUCKET STATE_REGION".split()
-CLOUDFLARE = "CLOUDFLARE_API_TOKEN TF_VAR_account_id TF_VAR_tunnel_id".split()
+CLOUDFLARE = "CLOUDFLARE_API_TOKEN TF_VAR_token_provisioner TF_VAR_account_id TF_VAR_tunnel_id".split()
 PLATFORM = "AGE_IDENTITY GRAFANA_CLIENT NTFY_PUBLISHER NTFY_SUBSCRIBER".split()
 RESTIC = "RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY".split()
 SOURCE = ["AGE_IDENTITY", "SOURCE_CONFIG", "SSH_PUBLIC"] + RESTIC
 GROUPS = {
     "backup": SOURCE,
+    "check-backup": ["AGE_IDENTITY"],
     "init": STATE,
     "plan": STATE + CLOUDFLARE,
     "external": STATE + CLOUDFLARE,
@@ -201,6 +202,18 @@ def main(action, keys):
                 return backup(tmp, values, recipient)
             os.environ.update(SOPS_AGE_KEY_FILE=str(tmp / "key"), AGE_RECIPIENT=recipient,
                               SETTINGS=str(HOME / "platform.sops.json"), SEED=str(HOME / "recovery-seed.age"))
+            if action == "check-backup":
+                from seed import read_archive
+                extracted = tmp / "seed"
+                extracted.mkdir()
+                for name, data in read_archive().items():
+                    (extracted / name).write_bytes(data)
+                work = tmp / "restore"
+                work.mkdir()
+                run(*RECOVERY, "prepare", extracted, work, os.environ.get("SNAPSHOT", "latest"), "--read-only",
+                    env=dict(os.environ, RESTIC_CACHE_DIR=str(tmp / "cache")))
+                print("Verified archived credentials, Kuma database and MongoDB gzip stream.")
+                return
             if action == "activate":
                 verify()
             if action == "doctor":

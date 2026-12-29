@@ -1,0 +1,76 @@
+# R28S and Proxmox
+
+## Configure the router before installing guests
+
+Save the old router configuration and ISP settings. Keep a wired management
+client available. Set WAN authentication and any provider VLAN on the R28S.
+Use one DHCP server on the LAN. If the old router remains as an AP, disable
+its DHCP server and give it a different management address.
+
+Set the R28S LAN to 192.168.2.1/24 and advertise it as gateway and DNS.
+Run `make router` locally. It prints dnsmasq directives without contacting the
+router. Use the firmware's DHCP and local DNS UI or merge the directives
+into its supported configuration. Replace overlapping pools. Avoid adding a
+second range to a firmware-generated DHCP configuration.
+
+| Device | MAC on vmbr0 | LAN address | Private address |
+| --- | --- | --- | --- |
+| PVE | Physical uplink | 192.168.2.10 static | 172.29.233.1 |
+| talos-100 | 02:29:23:30:00:00 | 192.168.2.100 | 172.29.233.11 |
+| talos-101 | 02:29:23:30:00:01 | 192.168.2.101 | 172.29.233.12 |
+| talos-102 | 02:29:23:30:00:02 | 192.168.2.102 | 172.29.233.13 |
+| Traefik | Cilium L2 announcement | 192.168.2.200 | — |
+| Kubernetes API | Private control-plane VIP | — | 172.29.233.10 |
+
+Use .120 through .199 for dynamic leases. Reserve the three node MACs even
+before they appear online. Leave .200 free of static hosts and DHCP leases.
+Check that the firmware permits reservations outside its dynamic pool.
+If it does not, configure explicit exclusions and reservations in its supported UI.
+
+## Confirm the DNS answers
+
+Renew the workstation lease. Check the resolver used by the client, including
+any VPN, DNS filtering or browser overrides. Run this on the workstation.
+
+```sh
+python3 - <<'PY'
+import socket
+for name in ("draw", "speedtest", "ntfy", "dex", "auth"):
+    host = name + ".lab.fullstackjam.com"
+    ip = socket.gethostbyname(host)
+    print(host, ip)
+    assert ip == ("192.168.2.100" if name == "auth" else "192.168.2.200")
+PY
+```
+
+These answers should exist before the VMs start. HTTPS will work only after
+the applications, L2 announcements and certificates are ready. Kanidm uses
+port 30444 on .100. All other listed names use 443 on .200. Keep DNS-01
+challenges publicly resolvable. No WAN port forwards are required.
+
+## Install PVE
+
+- Enable CPU virtualization and power restoration after AC loss in firmware.
+  Check AVX support for MongoDB. Confirm the disk serial and the
+  [recovery decision](recovery.md) before selecting any install disk.
+- Use a standalone x86-64 host with short name `pve`, for example
+  `pve.lab.fullstackjam.com`. Set vmbr0 to 192.168.2.10/24 and use
+  192.168.2.1 for DNS and gateway. Check local hostname resolution.
+- Select ZFS and verify active `local-zfs` VM storage plus `local` ISO
+  storage. Allow 696 GiB available for requested virtual disks and additional
+  ZFS, OS, temporary image and recovery workspace headroom.
+- Leave VM and container IDs 100–102 free. Leave vmbr1 to Ansible.
+  Keep the Debian base repository enabled and finish pending network changes.
+- Install the operator public key for root. Compare the SSH fingerprint
+  shown at the console with the workstation prompt. Reinstallation changes
+  host keys. Replace only the verified obsolete entry.
+
+```sh
+export PVE_HOST=192.168.2.10
+ssh root@"$PVE_HOST" 'hostname -s && pvesm status'
+make doctor
+```
+
+The guests need outbound access to image registries, GitHub and release
+assets, Talos Image Factory, package and Helm sources, COS and Cloudflare.
+Test these paths from the server network. A proxy on the Mac covers only the Mac.
