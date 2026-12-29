@@ -20,6 +20,11 @@ spec:
   values:
     prometheus-node-exporter:
       namespaceOverride: node-agents
+    # Talos binds these two metrics endpoints to loopback.
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
     kubeProxy:
       enabled: false
     additionalPrometheusRulesMap:
