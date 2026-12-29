@@ -31,6 +31,7 @@ jobs:
         run: |
           nix develop --no-update-lock-file -c bash -euc '
             talosctl version --client
+            qemu-system-x86_64 --version
             python3 -c "import bcrypt, yaml, jsonschema, markdown"
             make help
           '
@@ -40,6 +41,6 @@ jobs:
       - name: Validate the stack
         run: nix develop --no-update-lock-file -c make -k validate
       - name: Build the recovery handbook
-        run: nix develop .#docs --no-update-lock-file -c make handbook
+        run: nix develop --no-update-lock-file -c make handbook
       - name: Check tracked files
         run: git diff --exit-code

@@ -1,0 +1,225 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-gateway-crds
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 5m
+  path: ./kubernetes/system/gateway-api
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-platform
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-gateway-crds
+  interval: 5m
+  timeout: 5m
+  path: ./kubernetes/system/traefik
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-smoke
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-platform
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 5m
+  path: ./kubernetes/apps/smoke
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-storage
+  namespace: flux-system
+spec:
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/system/longhorn
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-cloudlab-apps
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-platform
+  interval: 5m
+  timeout: 8m
+  path: ./kubernetes/flux/kustomizations/apps
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-cloudlab-data
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-cloudlab-apps
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 12m
+  path: ./kubernetes/flux/kustomizations/data
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-cloudlab-monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-bindings
+    - name: proxmox-cloudlab-apps
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/monitoring/kube-prometheus-stack
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-cloudlab-public
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-cloudlab-data
+    - name: proxmox-cloudlab-monitoring
+  interval: 5m
+  timeout: 8m
+  path: ./kubernetes/platform/cloudflared
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-controllers
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-cloudlab-apps
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/flux/kustomizations/controllers
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-bindings
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-controllers
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/system/bindings
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-observability
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-controllers
+    - name: proxmox-storage
+    - name: proxmox-cloudlab-apps
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/flux/kustomizations/observability
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-utilities
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-bindings
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/flux/kustomizations/utilities
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: proxmox-identity
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: proxmox-bindings
+    - name: proxmox-storage
+  interval: 5m
+  timeout: 20m
+  path: ./kubernetes/flux/kustomizations/identity
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: proxmox-lab

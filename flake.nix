@@ -20,7 +20,52 @@
       };
     in
     {
-      devShells = forSystems (system: import ./nix/shells.nix { pkgs = packagesFor system; });
+      devShells = forSystems (
+        system:
+        let
+          pkgs = packagesFor system;
+          talosctl = pkgs.callPackage ./nix/talosctl.nix { };
+          terraform = pkgs.callPackage ./nix/terraform.nix { };
+        in
+        {
+          default = pkgs.mkShellNoCC {
+            PYTHONNOUSERSITE = "1";
+            packages = with pkgs; [
+              actionlint
+              age
+              ansible
+              bash
+              curl
+              diffutils
+              fluxcd
+              git
+              gnumake
+              jq
+              kubeconform
+              kubectl
+              kubernetes-helm
+              openssh
+              perl
+              qemu
+              restic
+              shellcheck
+              sops
+              talosctl
+              terraform
+              xz
+              yq-go
+              (python3.withPackages (ps: [
+                ps.bcrypt
+                ps.jsonschema
+                ps.markdown
+                ps.mkdocs
+                ps.mkdocs-material
+                ps.pyyaml
+              ]))
+            ] ++ lib.optionals stdenv.isLinux [ cdrkit ];
+          };
+        }
+      );
       formatter = forSystems (system: (packagesFor system).nixfmt);
     };
 }

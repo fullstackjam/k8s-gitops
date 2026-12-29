@@ -1,0 +1,16 @@
+---
+- name: "Rebuild stage {{ item }}"
+  ansible.builtin.command:
+    chdir: "{{ work }}"
+    argv: "{{ ['bash', 'infrastructure/proxmox/rebuild/up.sh', '--stage', item, '--branch', branch, '--snapshot', snapshot, '--seed', seed] + (['--activate'] if activate == '1' and item == 'recover' else []) }}"
+  register: stage
+  changed_when: "'CHANGED' in stage.stdout or ' configured' in stage.stdout or ' created' in stage.stdout"
+
+- name: Check each new guest before bootstrap
+  ansible.builtin.include_tasks: verify.yml
+  loop: "{{ lookup('file', playbook_dir + '/../proxmox/pve/vm-autostart.tsv').splitlines() }}"
+  loop_control:
+    loop_var: entry
+  vars:
+    vm: "{{ entry.split() }}"
+  when: item == 'infrastructure'

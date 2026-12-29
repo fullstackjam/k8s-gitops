@@ -1,12 +1,12 @@
 # k8s-gitops operations
 
-Use the kubeconfig and SSH forward from the [Proxmox guide](../proxmox/README.md)
+Use the kubeconfig and SSH forward from the [Proxmox guide](../infrastructure/proxmox/README.md)
 for read-only checks and maintenance. Scheduled backups run on the PVE host after activation.
 
 ## Secrets outside Git
 
 The rebuild restores the following Secrets in `cloudlab-lab` from the encrypted seed, except the connector which is restored in `infra` during activation. Secret references are
-declared in [the component manifests](components/).
+declared in [the service inventory](README.md).
 
 | Secret | Consumer and keys |
 | --- | --- |
@@ -28,7 +28,7 @@ directory consistently before reinstalling if new workflows must survive.
 
 ## Application backups
 
-The [backup job](../proxmox/backup/backup.sh) exports Uptime Kuma and the
+The [backup job](../infrastructure/proxmox/backup/backup.sh) exports Uptime Kuma and the
 `health-auto-export` MongoDB database to the existing restic repository
 in Tencent COS. The Kuma export includes monitors and heartbeat history.
 Kuma login credentials, monitor credentials, and notification settings
@@ -55,4 +55,4 @@ systemctl list-timers cloudlab-backup.timer
 journalctl -u cloudlab-backup.service --since yesterday
 ```
 
-Keep [Talos identity and etcd backups](../talos/README.md) separately.
+Keep [Talos identity and etcd backups](../infrastructure/talos/README.md) separately.

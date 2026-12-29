@@ -3,8 +3,8 @@ set -euo pipefail
 : "${KUBECONFIG:?Select the Proxmox kubeconfig explicitly}"
 while read -r _ name _; do
     kubectl wait --for=condition=Ready node/"$name" --timeout=45s
-done < proxmox/pve/vm-autostart.tsv
-for name in $(yq '.metadata.name' kubernetes/cluster/reconciliation.yaml | grep '^proxmox-'); do
+done < infrastructure/proxmox/pve/vm-autostart.tsv
+for name in $(yq '.metadata.name' kubernetes/flux/kustomizations/reconciliation.yaml | grep '^proxmox-'); do
     if [[ "$name" = proxmox-cloudlab-public && "${ACTIVATE:-0}" != 1 ]]; then continue; fi
     kubectl -n flux-system wait --for=condition=Ready kustomization/"$name" --timeout=60s
 done

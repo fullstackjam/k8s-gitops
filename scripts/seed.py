@@ -118,7 +118,7 @@ def read_archive():
 def bundle():
     files = read_archive()
     settings = encrypted_settings()
-    tokens = json.loads(run("terraform", "-chdir=external", "output", "-json", "dns_tokens"))
+    tokens = json.loads(run("terraform", "-chdir=infrastructure/terraform/cloudflare", "output", "-json", "dns_tokens"))
     items = json.loads(files["secrets.json"])
     notifications(items, settings)
     files["secrets.json"] = json.dumps(items).encode()

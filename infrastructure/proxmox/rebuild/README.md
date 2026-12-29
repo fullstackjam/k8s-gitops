@@ -1,0 +1,80 @@
+# Rebuild k8s-gitops on a fresh PVE installation
+
+Install Proxmox VE on an x86-64 host named `pve`, with an internet-reachable
+management LAN on `vmbr0` and ZFS storage registered as `local-zfs`. For the
+R28S, use LAN `192.168.2.0/24`, gateway `192.168.2.1`, and DHCP for the guest
+management interfaces. The installer-selected management address of PVE stays
+in service throughout this process.
+
+Keep the [day-of checklist](../../../docs/index.md) open. Run `make handbook` for
+an offline copy and use the [failure guide](../../../docs/troubleshoot.md)
+before retrying a partial installation.
+
+## Keep the recovery inputs off the host
+
+Before reinstalling, export an up-to-date recovery seed from the working cluster.
+Save it encrypted on a separate device. The existing COS repository supplies
+the data snapshots. The seed supplies the SSH public key, COS/restic settings,
+Kuma user records, and Kubernetes Secrets for Health Auto Export, Grafana,
+Alertmanager, and the existing Cloudflare Tunnel.
+
+Use the [1Password workstation workflow](../../ansible/README.md) and
+`make backup`. Copy the verified encrypted recovery bundle to a second
+device. Keep the age identity in 1Password and retain independent recovery access.
+
+## One-command rebuild
+
+Follow the [operator runbook](../../ansible/README.md) on the workstation.
+Ansible verifies the host and Git revision and runs the three stages of
+`up.sh`. A previous four-file archive is sufficient as input to Ansible.
+The low-level host script additionally requires the generated `platform.json`
+and the adjusted Alertmanager configuration. Do not run it against a bare
+archive or an existing untagged cluster.
+
+```sh
+make preview
+make up
+```
+
+The entry point verifies that the checkout matches the published branch. It
+defaults to `master`. To rehearse an approved review branch on a disposable PVE
+host, clone that branch and set `BRANCH=<branch>`. The default recovery point
+is the latest COS snapshot. Use `SNAPSHOT=<id>` for an explicit
+snapshot. The job pins the selected snapshot for retries.
+
+Ordinary `make up` ends at LAN acceptance. After confirming that the old
+Cloudflare Tunnel connector and writers are stopped, run
+`make activate OLD_OFFLINE=1` against the same host and seed.
+Reserve routes to GitHub and its release assets,
+Debian APT, Talos Image Factory, the container registries used by the cluster, chart repositories,
+COS, the Health Auto Export build dependencies, and Cloudflare. The fresh
+deployment uses the R28S site's own internet access.
+
+The host verifies SHA-256 pins in [artifacts.tsv](artifacts.tsv).
+It imports Talos NoCloud disks and builds per-node configuration media.
+The Talos API is private. There is no guest SSH. The first bootstrap
+installs Cilium and Hubble with Helm before Flux starts. The remaining
+components come from Git. The PVE backup timer and Cloudflare connector
+are activated only with `make activate OLD_OFFLINE=1`.
+
+## Resume and verify
+
+The script is intended for a clean PVE host. It refuses existing VM IDs unless
+their recorded names, data disk identities, and bootstrap tags belong to this
+procedure. It formats only the newly allocated empty guest data disks and
+keeps recovery state, generated Talos secrets and API credentials in
+`/var/lib/cloudlab-talos`. Keep that directory protected. After correcting
+an error, rerun the same command and check the stage reported by the script.
+
+The restored services include Homepage, whoami, Kuma, Health Auto Export
+and MongoDB, Grafana, Prometheus, and Alertmanager. Kuma restores the saved
+users, monitors, and histories. Review integrations that depend on credentials
+and notification settings, which are excluded from the sanitized COS export.
+Existing safe HTTP GET monitor state is retained. Grafana dashboards defined in
+Git are provisioned, while Prometheus starts a new time series history.
+n8n starts empty on a fresh installation. Complete [owner setup](../../../kubernetes/operations.md#private-n8n-setup) locally. COS does not restore its data or key.
+
+The LAN smoke route checks Traefik and Longhorn. The public activation check
+compares the whoami response with the new cluster's pod. After the first
+scheduled backup, verify its service result in the
+[operations guide](../../../kubernetes/operations.md#application-backups).
