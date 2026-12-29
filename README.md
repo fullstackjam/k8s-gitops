@@ -37,9 +37,10 @@ styles. It needs no web server or external assets.
 | Layer | Configuration |
 | --- | --- |
 | Operator | Ansible runs guarded PVE, NoCloud, Talos and recovery stages. Terraform owns Cloudflare resources with locked COS state. |
-| Proxmox | VMs 100, 101, and 102, each with 4 vCPUs, 8 GiB of RAM, and a 200 GiB data disk |
+| [Proxmox](proxmox/) | VMs 100, 101, and 102, each with 4 vCPUs, 8 GiB of RAM, and a 200 GiB data disk |
 | Networking | Management and LAN access over DHCP on `vmbr0`. Node and etcd traffic on `vmbr1` at `172.29.233.0/24`. |
-| GitOps | Flux bootstrap in [`proxmox/sync/`](proxmox/sync/), reconciliation root in [`proxmox/cluster/`](proxmox/cluster/), and workloads in [`proxmox/components/`](proxmox/components/) |
+| [Talos](talos/) | Machine configuration, NoCloud media inputs, system extensions and Cilium bootstrap |
+| [Kubernetes](kubernetes/) | Flux bootstrap in [`kubernetes/sync/`](kubernetes/sync/), reconciliation root in [`kubernetes/cluster/`](kubernetes/cluster/), and workloads in [`kubernetes/components/`](kubernetes/components/) |
 | Storage | Longhorn with one replica per volume. Kuma and MongoDB application backups go to Tencent COS via restic. |
 | Routing | LAN HTTPS through the Cilium VIP 192.168.2.200 and Traefik. HTTP diagnostics on port 30080. Public access through the existing Cloudflare Tunnel. |
 
@@ -56,13 +57,13 @@ one command after installing Proxmox VE.
 
 - [PVE host inventory and VM autostart](proxmox/pve/README.md)
 - [Proxmox setup and LAN moves](proxmox/README.md), including the R28S LAN at `192.168.2.0/24`
-- [Three-node Talos and Longhorn guide](proxmox/three-node.md)
-- [Secrets and backups](proxmox/operations.md)
-- [Application recovery and public cutover record](proxmox/migration.md)
-- [Application inventory and retention decisions](proxmox/application-inventory.md)
+- [Three-node Talos and Longhorn guide](talos/README.md)
+- [Secrets and backups](kubernetes/operations.md)
+- [Application recovery and public cutover record](kubernetes/migration.md)
+- [Application inventory and retention decisions](kubernetes/application-inventory.md)
 
 The cluster runs Homepage, whoami, Uptime Kuma, Health Auto Export with
-MongoDB, and Grafana, Prometheus, and Alertmanager. n8n starts with a fresh volume and [private owner setup](proxmox/operations.md#private-n8n-setup).
+MongoDB, and Grafana, Prometheus, and Alertmanager. n8n starts with a fresh volume and [private owner setup](kubernetes/operations.md#private-n8n-setup).
 
 ## Validate a change
 

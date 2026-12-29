@@ -19,14 +19,14 @@ host. The VIP can move when a guest stops. A host outage stops all three.
 Maintain one member at a time. Check quorum, node readiness and every
 attached Longhorn volume before the next reboot. A single replica and
 MongoDB placement can cause downtime. Use Talos upgrades with an Image
-Factory installer built from the [same extensions](talos/schematic.yaml).
+Factory installer built from the [same extensions](schematic.yaml).
 The rebuild command does not upgrade running Talos machines or replace
 their boot media.
 
 ## Recovery boundaries
 
 Keep the Talos identity and an etcd snapshot off the host in encrypted
-storage. The [application backup](operations.md) contains neither.
+storage. The [application backup](../kubernetes/operations.md) contains neither.
 Create a protected snapshot on PVE before upgrades.
 
 ```sh

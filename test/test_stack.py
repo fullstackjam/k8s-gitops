@@ -15,9 +15,12 @@ from scripts import seed
 
 class Deployment(unittest.TestCase):
     def test_dependency_graph(self):
+        root = yaml.safe_load(Path("kubernetes/sync/cluster.yaml").read_text())
+        self.assertEqual(root["spec"]["path"], "./kubernetes/cluster")
         graph = {}
-        for obj in yaml.safe_load_all(Path("proxmox/cluster/reconciliation.yaml").read_text()):
+        for obj in yaml.safe_load_all(Path("kubernetes/cluster/reconciliation.yaml").read_text()):
             spec = obj["spec"]
+            self.assertTrue(spec["path"].startswith("./kubernetes/components/"))
             self.assertTrue((Path(spec["path"]) / "kustomization.yaml").is_file())
             graph[obj["metadata"]["name"]] = {d["name"] for d in spec.get("dependsOn", [])}
         self.assertIn("proxmox-bindings", graph["proxmox-identity"])
@@ -32,12 +35,12 @@ class Deployment(unittest.TestCase):
 
     def test_local_only(self):
         for group in ("utilities", "identity"):
-            for path in Path("proxmox/components", group).glob("*.yaml"):
+            for path in Path("kubernetes/components", group).glob("*.yaml"):
                 for obj in yaml.safe_load_all(path.read_text()):
                     if obj["kind"] == "HTTPRoute":
                         parent = obj["spec"]["parentRefs"][0]
                         self.assertEqual((parent["name"], parent["sectionName"]), ("lab-secure", "websecure"))
-        dns = list(yaml.safe_load_all(Path("proxmox/components/controllers/external-dns.yaml").read_text()))[1]
+        dns = list(yaml.safe_load_all(Path("kubernetes/components/controllers/external-dns.yaml").read_text()))[1]
         values = dns["spec"]["values"]
         self.assertEqual(values["domainFilters"], ["apps.fullstackjam.com"])
         self.assertEqual(values["policy"], "upsert-only")

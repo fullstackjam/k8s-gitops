@@ -1,6 +1,6 @@
 # Historical migration to k3s
 
-For Talos use the [fresh PVE runbook](rebuild/README.md). This record describes the original cluster only.
+For Talos use the [fresh PVE runbook](../proxmox/rebuild/README.md). This record describes the original cluster only.
 
 The source configuration is [archived revision 325004f](https://github.com/fullstackjam/cloudlab/tree/325004f6de001a2ca37d306dd840bf5bbf363c17).
 The Proxmox preview uses the existing Traefik Gateway and the separate

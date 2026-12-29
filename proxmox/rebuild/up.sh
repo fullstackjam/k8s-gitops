@@ -138,7 +138,7 @@ tar -xzf "$tools/helm.tar.gz" -C "$tools" --strip-components=1 linux-amd64/helm
 chmod 0700 "$tools/helm"
 
 if [ "$stage" = all ] || [ "$stage" = infrastructure ]; then
-    python3 "$root/proxmox/talos/render.py" "$state/config"
+    python3 "$root/talos/render.py" "$state/config"
     iso_dir=/var/lib/vz/template/iso
     install -d "$iso_dir"
     while read -r vmid name order <&3; do
@@ -227,7 +227,7 @@ if [ "$stage" != recover ]; then
     poll 48 talos "$(guest_ip 100)" kubeconfig "$state/kubeconfig" --merge=false --force
     poll 60 kube --request-timeout=5s get --raw=/readyz
     helm upgrade --install cilium "$tools/cilium.tgz" -n kube-system \
-        -f "$root/proxmox/talos/cilium.yaml" --wait --timeout 15m
+        -f "$root/talos/cilium.yaml" --wait --timeout 15m
     kube -n kube-system rollout status daemonset/cilium --timeout=480s
     kube -n kube-system rollout status deployment/hubble-relay --timeout=300s
 fi

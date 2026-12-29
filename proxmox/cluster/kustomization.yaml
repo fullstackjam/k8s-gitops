@@ -1,4 +1,5 @@
+# Existing Flux roots use this path. Fresh installations use kubernetes/cluster.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - reconciliation.yaml
+  - ../../kubernetes/cluster

@@ -1,5 +1,5 @@
 # Sourced by up.sh after all three Talos servers are Ready.
-components=$root/proxmox/components
+components=$root/kubernetes/components
 kube apply --server-side --field-manager=cloudlab-rebuild -f - < "$state/artifacts/install.yaml"
 for crd in helmrepositories.source.toolkit.fluxcd.io helmreleases.helm.toolkit.fluxcd.io \
     gitrepositories.source.toolkit.fluxcd.io kustomizations.kustomize.toolkit.fluxcd.io; do
@@ -116,7 +116,7 @@ jq -n --arg branch "$branch" --arg revision "$revision" --arg url "$repository" 
     metadata:{name:"proxmox-lab",namespace:"flux-system"},
     spec:{interval:"1m0s",url:$url,ref:{branch:$branch,commit:$revision}}
 }' | kube apply --server-side --field-manager=cloudlab-rebuild -f -
-kube apply -f - < "$root/proxmox/sync/cluster.yaml"
+kube apply -f - < "$root/kubernetes/sync/cluster.yaml"
 for component in proxmox-lab proxmox-smoke proxmox-cloudlab-data proxmox-controllers proxmox-bindings \
     proxmox-observability proxmox-utilities proxmox-identity proxmox-cloudlab-monitoring; do
     kube -n flux-system wait --for=create "kustomization/$component" --timeout=300s
