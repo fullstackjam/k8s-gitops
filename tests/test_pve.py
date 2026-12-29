@@ -1,4 +1,5 @@
 """Exercise the PVE installer policy with local, disposable source files."""
+from configparser import ConfigParser
 from pathlib import Path
 import tempfile
 import unittest
@@ -97,3 +98,35 @@ class PveInstaller(unittest.TestCase):
         self.assertTrue(packages["fail_on_autoremove"])
         self.assertEqual(packages["state"], "present")
         self.assertNotIn("qemu-guest-agent", packages["name"])
+
+    def test_diagnostics_and_ssh_jail(self):
+        tasks = yaml.safe_load((ANSIBLE / "initialize.yml").read_text())
+        packages = [t["ansible.builtin.apt"] for t in tasks if "ansible.builtin.apt" in t]
+        self.assertTrue({"linux-cpupower", "lm-sensors", "smartmontools", "nftables"}
+                        <= set(packages[0]["name"]))
+        fail2ban = next(pkg for pkg in packages if pkg["name"] == "fail2ban")
+        self.assertEqual(fail2ban["policy_rc_d"], 101)
+        self.assertTrue(fail2ban["fail_on_autoremove"])
+        copies = [t["ansible.builtin.copy"] for t in tasks if "ansible.builtin.copy" in t]
+        boot = next(c for c in copies if c["dest"].startswith("/etc/modules-load.d/"))
+        self.assertEqual(boot["content"], "msr\n")
+        load = next(t for t in tasks if t.get("ansible.builtin.command") == "modprobe msr")
+        self.assertEqual(load["args"]["creates"], "/sys/module/msr")
+        jail = next(c for c in copies if c["dest"].startswith("/etc/fail2ban/jail.d/"))
+        config = ConfigParser()
+        config.read(ANSIBLE / "files" / jail["src"])
+        self.assertEqual(config.sections(), ["sshd"])
+        policy = config["sshd"]
+        self.assertTrue(policy.getboolean("enabled"))
+        self.assertEqual((policy["port"], policy["backend"]), ("22", "systemd"))
+        self.assertIn("_COMM=sshd-session", policy["journalmatch"])
+        self.assertEqual(policy["banaction"], "nftables[type=multiport]")
+        self.assertEqual((policy["maxretry"], policy["findtime"], policy["bantime"]),
+                         ("5", "10m", "10m"))
+        validation = next(i for i, t in enumerate(tasks)
+                          if t.get("ansible.builtin.command") == "fail2ban-client -t")
+        services = [i for i, t in enumerate(tasks) if "ansible.builtin.systemd_service" in t]
+        self.assertLess(validation, min(services))
+        self.assertTrue(tasks[services[0]]["ansible.builtin.systemd_service"]["enabled"])
+        self.assertIn("ssh_jail.changed", tasks[services[1]]["when"])
+        self.assertEqual(tasks[-1]["ansible.builtin.command"], "fail2ban-client status sshd")

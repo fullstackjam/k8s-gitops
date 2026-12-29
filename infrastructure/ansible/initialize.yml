@@ -61,9 +61,13 @@
       - genisoimage
       - git
       - jq
+      - linux-cpupower
+      - lm-sensors
+      - nftables
       - python3
       - python3-yaml
       - restic
+      - smartmontools
       - xz-utils
     state: present
     install_recommends: false
@@ -79,3 +83,77 @@
 - name: Set the operator timezone
   ansible.builtin.command: timedatectl set-timezone Asia/Shanghai
   when: host_timezone.stdout != 'Asia/Shanghai'
+
+- name: Load the x86 MSR driver on subsequent boots
+  ansible.builtin.copy:
+    content: "msr\n"
+    dest: /etc/modules-load.d/k8s-gitops-msr.conf
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Load MSR for this boot if needed
+  ansible.builtin.command: modprobe msr
+  args:
+    creates: /sys/module/msr
+
+- name: Verify host diagnostic tools and the MSR device
+  ansible.builtin.shell: |
+    set -eu
+    for tool in cpupower turbostat sensors smartctl nft; do
+      command -v "$tool" >/dev/null
+    done
+    test -c /dev/cpu/0/msr
+    test ! -u /usr/sbin/turbostat
+  changed_when: false
+
+- name: Verify the default SSH port and journal before enabling protection
+  ansible.builtin.shell: |
+    set -eu
+    systemctl is-active --quiet systemd-journald
+    sshd -T | grep -qx 'port 22'
+  changed_when: false
+
+- name: Install Fail2ban without starting an unvalidated jail
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+    install_recommends: false
+    fail_on_autoremove: true
+    policy_rc_d: 101
+    lock_timeout: 120
+
+- name: Configure journal-based SSH protection
+  ansible.builtin.copy:
+    src: sshd.local
+    dest: /etc/fail2ban/jail.d/99-k8s-gitops-sshd.local
+    owner: root
+    group: root
+    mode: '0644'
+    backup: true
+  register: ssh_jail
+
+- name: Validate the complete Fail2ban configuration
+  ansible.builtin.command: fail2ban-client -t
+  changed_when: false
+
+- name: Enable Fail2ban and load the checked jail
+  ansible.builtin.systemd_service:
+    name: fail2ban.service
+    enabled: true
+    state: started
+  register: fail2ban_start
+
+- name: Reload a previously running Fail2ban only when the policy changed
+  ansible.builtin.systemd_service:
+    name: fail2ban.service
+    state: reloaded
+  when: ssh_jail.changed and fail2ban_start.status.ActiveState == 'active'
+
+- name: Wait for the SSH jail to become active
+  ansible.builtin.command: fail2ban-client status sshd
+  register: jail_status
+  until: jail_status.rc == 0
+  retries: 10
+  delay: 2
+  changed_when: false

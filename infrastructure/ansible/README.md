@@ -20,6 +20,12 @@ consolidation procedure does not apply to this installation. Talos NoCloud
 media replaces the Ubuntu template. Avoid granting setuid to turbostat or
 patching the PVE UI with remote scripts.
 
+The host receives CPU, temperature and disk diagnostics, persistent MSR
+loading and the [SSH jail](files/sshd.local). The play checks that SSH
+listens on port 22, validates Fail2ban before starting or reloading it,
+and waits for the jail. See [host checks](../../docs/network.md#host-diagnostics-and-ssh-protection).
+No monitoring exporter or dashboard is installed by these tasks.
+
 ## Prepare once on the workstation
 
 Install the 1Password CLI v2 separately and use the existing 1Password SSH
