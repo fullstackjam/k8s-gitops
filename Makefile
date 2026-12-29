@@ -31,16 +31,39 @@ _init:
 smoke-test:
 	./scripts/smoke.sh
 
-validate: export TF_DATA_DIR := $(CURDIR)/external/.terraform-validation
-validate:
+.PHONY: help tools check test validate-terraform validate-shell validate-ansible validate-kubernetes
+help:
+	@printf '%s\n' \
+	  'make tools      Enter the locked Nix operator shell' \
+	  'make test       Run the isolated operator tests' \
+	  'make check      Run validation and build the offline handbook' \
+	  'make preview    Print the Ansible plan without contacting PVE' \
+	  'make up         Provision live resources (also the default target)'
+
+tools:
+	nix develop --no-update-lock-file
+
+check: validate handbook
+validate: validate-terraform validate-shell validate-ansible test validate-kubernetes
+
+validate-terraform: export TF_DATA_DIR := $(CURDIR)/external/.terraform-validation
+validate-terraform:
 	terraform -chdir=external fmt -check -recursive
-	terraform -chdir=external init -backend=false -input=false
+	terraform -chdir=external init -backend=false -input=false -lockfile=readonly
 	terraform -chdir=external validate
 	terraform -chdir=external test
+
+validate-shell:
 	shellcheck -x test/boot-talos.sh scripts/smoke.sh scripts/validate-proxmox.sh proxmox/rebuild/up.sh proxmox/backup/backup.sh
+
+validate-ansible:
 	ansible-playbook -i localhost, ansible/site.yml --syntax-check
 	$(MAKE) preview
+
+test:
 	python3 -m unittest discover -s test
+
+validate-kubernetes:
 	./scripts/validate-proxmox.sh
 
 .PHONY: handbook
