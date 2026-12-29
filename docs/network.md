@@ -56,11 +56,12 @@ challenges publicly resolvable. No WAN port forwards are required.
 - Use a standalone x86-64 host with short name `pve`, for example
   `pve.lab.fullstackjam.com`. Set vmbr0 to 192.168.2.10/24 and use
   192.168.2.1 for DNS and gateway. Check local hostname resolution.
-- Select ZFS and verify active `local-zfs` VM storage plus `local` ISO
+- Install PVE 9 on Debian 13 (Trixie). Select ZFS and verify active `local-zfs` VM storage plus `local` ISO
   storage. Allow 696 GiB available for requested virtual disks and additional
   ZFS, OS, temporary image and recovery workspace headroom.
 - Leave VM and container IDs 100–102 free. Leave vmbr1 to Ansible.
-  Keep the Debian base repository enabled and finish pending network changes.
+  Leave the installer APT sources unchanged and finish pending network changes.
+  No manual repository edits, disk merging or Ubuntu template are required.
 - Install the operator public key for root. Compare the SSH fingerprint
   shown at the console with the workstation prompt. Reinstallation changes
   host keys. Replace only the verified obsolete entry.
@@ -70,6 +71,27 @@ export PVE_HOST=192.168.2.10
 ssh root@"$PVE_HOST" 'hostname -s && pvesm status'
 make doctor
 ```
+
+## Automatic host preparation
+
+`make up` checks the PVE release, subscription status, bridges, VM ownership,
+ISO support and ZFS capacity before Terraform. It expects a standalone host
+without a subscription or Ceph. It refuses unfamiliar APT sources.
+
+After Terraform approval, Ansible stages the USTC mirrors for Debian,
+security updates and PVE no-subscription. It disables both enterprise feeds.
+All four indexes must pass APT signature checks before Ansible replaces
+source files. Keep HTTPS access to `mirrors.ustc.edu.cn` available.
+Timestamped backups sit next to the original files under
+`/etc/apt/sources.list.d/`. A failed refresh leaves those sources intact.
+Retry with the same revision after correcting network or clock problems.
+
+Ansible sets `Asia/Shanghai` and installs the rebuild tools. It preserves
+the installer bridge and ZFS pools, without a full upgrade or reboot.
+The Talos image includes the QEMU guest agent. No host guest agent,
+privileged monitoring binary or third-party web UI patch is required.
+
+## Guest connectivity
 
 Allow DNS and clock synchronization from each guest. This Talos image
 requests time.cloudflare.com. Check NTS key establishment (TCP 4460) and

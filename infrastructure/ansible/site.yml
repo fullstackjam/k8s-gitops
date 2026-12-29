@@ -50,10 +50,15 @@
         test -c /dev/kvm
         command -v qm
         command -v pvesm
-        for tool in git genisoimage jq curl restic xz; do
-          command -v "$tool" >/dev/null || test -s /etc/apt/sources.list.d/debian.sources
-        done
-        pvesm status --storage local | awk '$1=="local" && $3=="active" {ok=1} END {exit !ok}'
+        pveversion | grep -q '^pve-manager/9[.]'
+        grep -qx 'VERSION_CODENAME=trixie' /etc/os-release
+        pvesubscription get | grep -qx 'status: notfound'
+        test ! -e /etc/pve/ceph.conf
+        test ! -e /etc/ceph/ceph.conf
+        test -s /usr/share/keyrings/debian-archive-keyring.gpg
+        test -s /usr/share/keyrings/proxmox-archive-keyring.gpg
+        test -s /etc/ssl/certs/ca-certificates.crt
+        pvesm status --content iso --storage local | awk '$1=="local" && $3=="active" {ok=1} END {exit !ok}'
         test "$(pvesm path local:iso/cloudlab-talos-100.iso)" = /var/lib/vz/template/iso/cloudlab-talos-100.iso
         needed=0
         for id in 100 101 102; do
@@ -69,22 +74,22 @@
           fi
         done
         ip link show vmbr0
-        pvesm status --storage local-zfs | awk -v gib="$needed" '
-          $1=="local-zfs" && $3=="active" && $6>=gib*1024*1024 {ok=1}
+        pvesm status --content images --storage local-zfs | awk -v gib="$needed" '
+          $1=="local-zfs" && $2=="zfspool" && $3=="active" && $6>=gib*1024*1024 {ok=1}
           END {if (!ok) {print "Need active local-zfs with at least",gib,"GiB free"; exit 1}}'
       changed_when: false
 
-    - name: Install Git from the Debian base repository
-      ansible.builtin.shell: |
-        set -eu
-        if ! command -v git >/dev/null; then
-          test -s /etc/apt/sources.list.d/debian.sources
-          set -- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/debian.sources -o Dir::Etc::sourceparts=-
-          apt-get "$@" update
-          DEBIAN_FRONTEND=noninteractive apt-get "$@" install -y git ca-certificates
-        fi
-      args:
-        creates: /usr/bin/git
+    - name: Inspect installer repositories before any cloud or host changes
+      tags: [guard]
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, "-"]
+        stdin: "{{ lookup('file', 'files/pve_sources.py') }}"
+      register: pve_source_plan
+      changed_when: false
+
+    - name: Prepare the standalone PVE host before checkout
+      ansible.builtin.import_tasks: initialize.yml
+      when: activate == '0'
 
     - name: Check out the published deployment branch
       ansible.builtin.git:

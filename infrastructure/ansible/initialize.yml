@@ -1,0 +1,81 @@
+---
+- name: Check signed package indexes before replacing any installer source
+  when: (pve_source_plan.stdout | from_json).pending
+  block:
+    - name: Allocate a temporary APT source directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: k8s-gitops-apt-
+      register: apt_stage
+
+    - name: Stage the proposed repositories
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "{{ apt_stage.path }}/{{ item.key }}"
+        mode: '0644'
+      loop: "{{ (pve_source_plan.stdout | from_json).sources | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Require all signed indexes to refresh successfully
+      ansible.builtin.command:
+        argv:
+          - apt-get
+          - -o
+          - Dir::Etc::sourcelist=-
+          - -o
+          - "Dir::Etc::sourceparts={{ apt_stage.path }}"
+          - -o
+          - APT::Get::List-Cleanup=false
+          - --error-on=any
+          - update
+      register: refresh
+      retries: 3
+      delay: 5
+      until: refresh.rc == 0
+
+    - name: Install verified sources with timestamped backups
+      ansible.builtin.copy:
+        src: "{{ apt_stage.path }}/{{ item.key }}"
+        remote_src: true
+        dest: "/etc/apt/sources.list.d/{{ item.key }}"
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      loop: "{{ (pve_source_plan.stdout | from_json).sources | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+  always:
+    - name: Remove temporary APT inputs
+      ansible.builtin.file:
+        path: "{{ apt_stage.path }}"
+        state: absent
+      when: apt_stage.path is defined
+
+- name: Install host prerequisites without upgrading or removing PVE
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - genisoimage
+      - git
+      - jq
+      - python3
+      - python3-yaml
+      - restic
+      - xz-utils
+    state: present
+    install_recommends: false
+    fail_on_autoremove: true
+    cache_valid_time: 86400
+    lock_timeout: 120
+
+- name: Read the host timezone
+  ansible.builtin.command: timedatectl show --property=Timezone --value
+  changed_when: false
+  register: host_timezone
+
+- name: Set the operator timezone
+  ansible.builtin.command: timedatectl set-timezone Asia/Shanghai
+  when: host_timezone.stdout != 'Asia/Shanghai'
