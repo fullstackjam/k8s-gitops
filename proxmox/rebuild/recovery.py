@@ -2,6 +2,7 @@
 """Prepare private rebuild inputs and recover the two COS application exports."""
 
 import argparse
+from contextlib import closing
 import gzip
 import json
 import os
@@ -99,6 +100,27 @@ def export_seed(args):
     print("Saved private recovery inputs.")
 
 
+def restore_kuma(incoming, users):
+    # Close before renaming so SQLite checkpoints the restored users into the main file.
+    with closing(sqlite3.connect(incoming)) as db, db:
+        if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
+            raise ValueError("Kuma export failed its SQLite integrity check")
+        columns = [row[1] for row in db.execute("PRAGMA table_info(user)")]
+        if users["columns"] != columns or not users["rows"] or "id" not in columns:
+            raise ValueError("Kuma seed users do not match the database schema")
+        if db.execute("SELECT count(*) FROM user").fetchone()[0]:
+            raise ValueError("Expected a sanitized Kuma export")
+        db.executemany("INSERT INTO user VALUES (" + ",".join("?" for _ in columns) + ")",
+                       [[row[column] for column in columns] for row in users["rows"]])
+        owner = users["rows"][0]["id"]
+        db.execute("UPDATE monitor SET user_id=?", (owner,))
+        db.execute("UPDATE monitor SET active=0 WHERE type NOT IN ('http','group') "
+                   "OR (type='http' AND COALESCE(method,'') != 'GET')")
+    with closing(sqlite3.connect(incoming.resolve().as_uri() + "?immutable=1", uri=True)) as check:
+        if check.execute("SELECT count(*) FROM user").fetchone()[0] != len(users["rows"]):
+            raise ValueError("Restored Kuma users missing from the standalone database")
+
+
 def prepare_snapshot(args):
     seed, work = args.seed, args.workspace
     selected_secrets(seed / "secrets.json")
@@ -148,20 +170,7 @@ def prepare_snapshot(args):
         while archive.read(1024 * 1024):
             pass
     incoming = work / "kuma.db.incoming"
-    with sqlite3.connect(incoming) as db:
-        if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
-            raise ValueError("Kuma export failed its SQLite integrity check")
-        columns = [row[1] for row in db.execute("PRAGMA table_info(user)")]
-        if users["columns"] != columns or not users["rows"] or "id" not in columns:
-            raise ValueError("Kuma seed users do not match the database schema")
-        if db.execute("SELECT count(*) FROM user").fetchone()[0]:
-            raise ValueError("Expected a sanitized Kuma export")
-        db.executemany("INSERT INTO user VALUES (" + ",".join("?" for _ in columns) + ")",
-                       [[row[column] for column in columns] for row in users["rows"]])
-        owner = users["rows"][0]["id"]
-        db.execute("UPDATE monitor SET user_id=?", (owner,))
-        db.execute("UPDATE monitor SET active=0 WHERE type NOT IN ('http','group') "
-                   "OR (type='http' AND COALESCE(method,'') != 'GET')")
+    restore_kuma(incoming, users)
     for name in EXPORTS:
         (work / (name + ".incoming")).replace(work / name)
     print(snapshot)
