@@ -31,11 +31,11 @@ const path = dir + "/snapshot.db";
 })().catch(() => process.exitCode = 1);
 ' > "$raw"
 python3 "$(dirname "$0")/export-kuma.py" "$raw" "$stage/kuma.db"
-"${kube[@]}" exec health-auto-export-mongo-0 -c mongo -- bash -ec '
+"${kube[@]}" exec -i health-auto-export-mongo-0 -c mongo -- bash -es > "$stage/health-auto-export.archive.gz" <<'MONGO'
   mongodump --host 127.0.0.1 --username health-auto-export --authenticationDatabase admin \
     --config=<(printf "password: %s\n" "$MONGO_APP_PASSWORD") \
     --db health-auto-export --archive --gzip
-' > "$stage/health-auto-export.archive.gz"
+MONGO
 gzip -t "$stage/health-auto-export.archive.gz"
 restic -o s3.bucket-lookup=dns backup "$stage" --host cloudlab --tag cloudlab
 restic -o s3.bucket-lookup=dns forget --tag cloudlab --host cloudlab --group-by host,tags --keep-within 30d --prune
