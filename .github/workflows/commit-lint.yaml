@@ -35,8 +35,8 @@ jobs:
           FAILED=0
           
           for commit in $COMMITS; do
-            MESSAGE=$(git log -1 --pretty=%B $commit)
-            SHORT_SHA=$(echo $commit | cut -c1-7)
+            MESSAGE=$(git log -1 --pretty=%B "$commit")
+            SHORT_SHA=$(git rev-parse --short "$commit")
             SUBJECT=$(echo "$MESSAGE" | head -n1)
             
             # Check for Chinese characters (Unicode range 4E00-9FFF)

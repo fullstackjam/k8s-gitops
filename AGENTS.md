@@ -7,6 +7,7 @@ the architecture, service inventory, and operating guides.
 
 | Path | Purpose |
 | --- | --- |
+| `nix/` | Locked operator, documentation and boot rehearsal shells |
 | `ansible/` | Workstation orchestration and VM checks |
 | `external/` | Terraform Cloudflare resources and COS backend |
 | `kubernetes/sync/` | Cluster Flux bootstrap objects |
@@ -21,6 +22,7 @@ the architecture, service inventory, and operating guides.
 
 ## Verify changes
 
+- Use `make tools` for the locked shell and `make check` for validation plus the handbook.
 - Use `make validate` for local tests and `make preview` for a host-free Ansible preview.
 - Run `./scripts/validate-proxmox.sh` from the repository root. It requires Flux,
   kubectl, Helm, Mike Farah's yq, kubeconform, PyYAML and jsonschema.

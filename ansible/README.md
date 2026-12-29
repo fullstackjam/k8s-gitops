@@ -12,8 +12,8 @@ The three guests need direct internet access for packages, charts and images.
 Install the 1Password CLI v2 separately and use the existing 1Password SSH
 agent for the PVE operator key. Authorize its public key on PVE and verify the
 SSH host fingerprint at the console. The wrapper uses batch mode and strict
-host verification. Run from the repository root with `nix develop` or the
-tools in [flake.nix](../flake.nix). Run `make preview` and `make validate`
+host verification. Run from the repository root with `make tools` or the
+[equivalent operator tools](../nix/README.md). Run `make preview` and `make validate`
 without any credentials. Validation downloads public artifacts.
 
 ```sh

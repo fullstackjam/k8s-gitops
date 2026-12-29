@@ -2,19 +2,21 @@
 
 Use a trusted workstation with encrypted storage. Install 1Password CLI v2,
 enable the SSH agent and confirm access to the operator vault. Keep the agent
-available for SSH. Use the repository Nix shell or equivalent tools.
+available for SSH. The workstation needs Git, Make and Nix with the
+`nix-command` and `flakes` features enabled, or equivalent tools already
+installed. Only the operator workstation uses Nix. PVE and Talos do not.
 
 ## Select the deployment revision
 
 Use a dedicated checkout. Until the replacement is merged, select the
 published review branch explicitly. After merge, check out master and set
-BRANCH to master. Never reuse the live k3s checkout.
+BRANCH to master. Keep the legacy k3s checkout separate.
 
 ```sh
 export BRANCH=redesign/proxmox-mainline
 git clone --branch "$BRANCH" https://github.com/fullstackjam/k8s-gitops.git k8s-gitops
 cd k8s-gitops
-nix develop
+make tools
 ```
 
 `make config-home` prints the active configuration directory. New installations
@@ -31,9 +33,13 @@ export PVE_HOST=192.168.2.10
 mkdir -p -m 700 "$K8S_GITOPS_HOME"
 make preview
 make router
-make validate
-make handbook
+make check
 ```
+
+`make tools` opens the locked shell. If you already have equivalent tools,
+omit that step. Use `make help` to list safe entry points. Bare `make` starts
+live provisioning. Run `make check` before the outage while public downloads
+are available. The lock file does not cache Helm charts or OS images.
 
 Save `site/k8s-gitops.html` and the printed router settings on the workstation before disconnecting the old network.
 
@@ -81,6 +87,8 @@ After the preview, complete the [recovery checklist](recovery.md).
 
 ## Optional isolated boot rehearsal
 
+From the repository root, run `nix develop .#rehearsal --no-update-lock-file`
+to load the optional VM tools. This shell excludes the cloud tooling.
 On a workstation with QEMU x86 emulation, talosctl at the pinned version,
 xz, jq, shasum and either genisoimage or macOS hdiutil, set TALOS_IMAGE
 to the absolute path of the nocloud.raw.xz artifact in
