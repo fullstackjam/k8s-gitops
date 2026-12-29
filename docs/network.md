@@ -117,6 +117,27 @@ the installer bridge and ZFS pools, without a full upgrade or reboot.
 The Talos image includes the QEMU guest agent. No host guest agent,
 privileged monitoring binary or third-party web UI patch is required.
 
+### Host diagnostics and SSH protection
+
+Ansible installs `linux-cpupower` (including `turbostat`), `lm-sensors`
+and `smartmontools`. It loads `msr` immediately and at boot. Use the
+PVE console as root to check the available hardware readings.
+
+```sh
+cpupower frequency-info
+turbostat --quiet --interval 1 --num_iterations 1
+sensors
+smartctl --scan
+fail2ban-client status sshd
+```
+
+The Fail2ban SSH jail reads the system journal. Five failures from one
+address within ten minutes trigger a ten-minute ban on TCP port 22 via
+nftables. SSH authentication settings and firewall defaults stay unchanged.
+If locked out, verify the source IP at the PVE console before using
+`fail2ban-client set sshd unbanip <verified-IP>`. This jail does not
+protect the web UI on port 8006.
+
 ## Guest connectivity
 
 Allow DNS and clock synchronization from each guest. This Talos image

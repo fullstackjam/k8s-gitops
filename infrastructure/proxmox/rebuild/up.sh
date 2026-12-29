@@ -44,7 +44,7 @@ mac() { printf '02:29:23:30:0%s:%02d' "$1" "$(($2 - 100))"; }
 guest_ip() { printf '172.29.233.%s' "$(($1 - 89))"; }
 if [ "$plan" -eq 1 ]; then
     printf 'PVE pve / local-zfs / existing LAN bridge vmbr0 / isolated bridge vmbr1 (172.29.233.1/24)\n'
-    printf 'PVE 9 / Trixie: check ZFS and ISO storage, configure signed USTC sources, timezone and host tools\n'
+    printf 'PVE 9 / Trixie: check ZFS and ISO storage, configure signed USTC sources, timezone, diagnostics, MSR and Fail2ban SSH protection\n'
     while read -r vmid name order; do
         printf '%s %s %s management %s DHCP 4 vCPU / 8 GiB / 32+200 GiB / autostart order %s\n' "$vmid" "$name" "$(guest_ip "$vmid")" "$(mac 0 "$vmid")" "$order"
     done < "$inventory"
