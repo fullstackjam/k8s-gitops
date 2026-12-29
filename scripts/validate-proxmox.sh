@@ -54,6 +54,7 @@ render_release() {
   yq -e 'select(.kind == "HelmRelease") | .spec.values' "$release" > "$work/$name-values.yaml"
   if [ "$name" = dex ]; then
     yq -r 'select(.kind == "ConfigMap") | .data["values.yaml"]' "$release" > "$work/dex-connector.yaml"
+    yq -e '.config.connectors[] | select(.id == "kanidm") | .config.pkceChallenge == "S256"' "$work/dex-connector.yaml" >/dev/null
     helm template dex dex --namespace "$namespace" --repo "$chart_repo" --version "$chart_version" \
       -f "$work/dex-connector.yaml" -f "$work/dex-values.yaml" > "$work/dex-enrolled.yaml"
     printf '%s\n' 'config: {enablePasswordDB: true, connectors: []}' > "$work/dex-bootstrap.yaml"
