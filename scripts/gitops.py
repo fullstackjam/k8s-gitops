@@ -190,6 +190,9 @@ def main(action, keys):
     require(not HOME.is_relative_to(Path.cwd()), "Keep K8S_GITOPS_HOME outside Git")
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(HOME.stat().st_uid == os.getuid() and not HOME.stat().st_mode & 0o077, "Use a private 0700 directory")
+    if action == "setup-ssh":
+        from setup_ssh import setup
+        return setup(TARGET)
     if action == "kubeconfig":
         return connect()
     if action == "disconnect":

@@ -16,7 +16,7 @@ provisioning. Start with the [operator checklist](docs/index.md).
 | Before the outage | [Workstation and credentials](docs/prepare.md) | `make credentials`, `make preview`, `make validate` |
 | With an existing encrypted seed | [Recovery decisions](docs/recovery.md) | `make check-backup` reads COS without contacting the source cluster |
 | Before erasing the disk | [Final export](docs/recovery.md#final-export) | `make plan`, then `make backup` while the source is accessible. Preserve the snapshot ID |
-| Router and host setup | [R28S and PVE](docs/network.md) | `make router` prints the configuration. After installation use `make doctor` |
+| Router and host setup | [R28S and PVE](docs/network.md) | `make router` prints the configuration. After installation run `make setup-ssh`, then `make doctor` |
 | Fresh deployment | [Install and verify](docs/install.md) | `make plan`, `make up`, `make verify` |
 | After stopping old writers | [Activation](docs/install.md#activate-once) | `make activate OLD_OFFLINE=1` |
 | After cutover | [Application owners](docs/services.md) | Check alerts, SSO, fresh uploads and the first scheduled backup |
