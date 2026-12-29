@@ -26,7 +26,7 @@ Longhorn, Traefik, Cloudflare Tunnel, and Flux are platform dependencies.
 ## Selected platform and LAN services
 
 These declarations are for the replacement deployment. For port assignments
-and operator steps see the [runbook](../ansible/README.md).
+and operator steps see the [runbook](../infrastructure/ansible/README.md).
 
 | Group | Workloads |
 | --- | --- |

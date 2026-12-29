@@ -15,7 +15,7 @@ case "$(uname -m)" in
   *) echo "Unsupported talosctl architecture" >&2; exit 1 ;;
 esac
 client=talosctl-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch
-sha=$(awk -v file="$client" '$2 == file {print $1}' talos/cli.sha256)
+sha=$(awk -v file="$client" '$2 == file {print $1}' infrastructure/talos/cli.sha256)
 test -n "$sha"
 if ! command -v talosctl >/dev/null || ! printf '%s  %s\n' "$sha" "$(command -v talosctl)" | shasum -a 256 -c - >/dev/null 2>&1; then
   curl -fsSL --retry 2 "https://github.com/siderolabs/talos/releases/download/v1.14.9/$client" -o "$work/talosctl"
@@ -23,13 +23,13 @@ if ! command -v talosctl >/dev/null || ! printf '%s  %s\n' "$sha" "$(command -v 
   chmod 0700 "$work/talosctl"
   export PATH="$work:$PATH"
 fi
-python3 talos/render.py "$work/config"
+python3 infrastructure/talos/render.py "$work/config"
 python3 scripts/verify-talos.py "$work/config"
-read -r checksum _ url < <(awk '$2=="cilium.tgz"' proxmox/rebuild/artifacts.tsv)
+read -r checksum _ url < <(awk '$2=="cilium.tgz"' infrastructure/proxmox/rebuild/artifacts.tsv)
 curl -fsSL --retry 2 "$url" -o "$work/cilium.tgz"
 printf '%s  %s\n' "$checksum" "$work/cilium.tgz" | shasum -a 256 -c -
 helm template cilium "$work/cilium.tgz" -n kube-system --kube-version 1.35.12 \
-  -f talos/cilium.yaml > "$work/cilium.yaml"
+  -f infrastructure/talos/cilium.yaml > "$work/cilium.yaml"
 grep -q 'kube-proxy-replacement: "true"' "$work/cilium.yaml"
 grep -q 'enable-l2-announcements: "true"' "$work/cilium.yaml"
 if grep -q 'SYS_MODULE' "$work/cilium.yaml"; then exit 1; fi
@@ -39,11 +39,11 @@ for crd in v2/ciliumloadbalancerippools v2alpha1/ciliuml2announcementpolicies; d
 done
 
 kubectl kustomize proxmox/cluster > "$work/legacy-root"
-kubectl kustomize kubernetes/cluster | cmp - "$work/legacy-root"
-kubectl kustomize kubernetes/sync > "$work/sync.yaml"
+kubectl kustomize kubernetes/flux/kustomizations | cmp - "$work/legacy-root"
+kubectl kustomize kubernetes/flux/bootstrap > "$work/sync.yaml"
 flux build kustomization proxmox-lab \
   --namespace flux-system --dry-run --recursive \
-  --path kubernetes/cluster --kustomization-file kubernetes/sync/cluster.yaml \
+  --path kubernetes/flux/kustomizations --kustomization-file kubernetes/flux/bootstrap/cluster.yaml \
   --local-sources GitRepository/flux-system/proxmox-lab=. > "$work/cluster.yaml"
 
 render_release() {
@@ -69,10 +69,13 @@ render_release() {
     -f "$work/$name-values.yaml" > "$work/$name.yaml"
 }
 
-render_release traefik proxmox-lab kubernetes/components/platform/traefik.yaml
-render_release longhorn longhorn-system kubernetes/components/storage/longhorn.yaml
+render_release traefik proxmox-lab kubernetes/system/traefik/traefik.yaml
+render_release longhorn longhorn-system kubernetes/system/longhorn/longhorn.yaml
 
-for release in kubernetes/components/{controllers,observability,identity}/*.yaml; do
+for release in kubernetes/{system,platform,monitoring}/*/*.yaml; do
+  case "$release" in
+    */traefik/*|*/longhorn/*|*/kube-prometheus-stack/*) continue ;;
+  esac
   if ! grep -q '^kind: HelmRelease$' "$release"; then continue; fi
   name=$(yq -e 'select(.kind == "HelmRelease") | .metadata.name' "$release")
   ns=$(yq -e 'select(.kind == "HelmRelease") | .metadata.namespace' "$release")
@@ -81,10 +84,10 @@ done
 
 python3 scripts/check-schemas.py "$work"
 
-yq -e 'select(.kind == "HelmRelease") | .spec.values' kubernetes/components/monitoring/monitoring.yaml > "$work/monitoring-values.yaml"
+yq -e 'select(.kind == "HelmRelease") | .spec.values' kubernetes/monitoring/kube-prometheus-stack/monitoring.yaml > "$work/monitoring-values.yaml"
 helm template monitoring kube-prometheus-stack --namespace cloudlab-lab --kube-version 1.35.12 \
-  --repo "$(yq -e '.spec.url' kubernetes/components/monitoring/source.yaml)" \
-  --version "$(yq -e '.spec.chart.spec.version' kubernetes/components/monitoring/monitoring.yaml)" \
+  --repo "$(yq -e '.spec.url' kubernetes/monitoring/kube-prometheus-stack/source.yaml)" \
+  --version "$(yq -e '.spec.chart.spec.version' kubernetes/monitoring/kube-prometheus-stack/monitoring.yaml)" \
   -f "$work/monitoring-values.yaml" > "$work/monitoring.yaml"
 monitors=$(yq -r 'select(.kind == "ServiceMonitor") | .metadata.name' "$work/monitoring.yaml")
 grep -q 'apiserver' <<< "$monitors"
@@ -100,7 +103,7 @@ kubeconform -strict -summary -kubernetes-version 1.35.0 \
   -skip CustomResourceDefinition,Gateway,GatewayClass,HTTPRoute,GitRepository,HelmRepository,HelmRelease,Kustomization,Certificate,ClusterIssuer,SecretStore,ExternalSecret,CiliumLoadBalancerIPPool,CiliumL2AnnouncementPolicy,Issuer \
   "$work/sync.yaml" "$work/cluster.yaml" "$work/traefik.yaml" "$work/longhorn.yaml" \
   "$work"/{cert-manager,external-dns,external-secrets,dex,dex-enrolled,alloy,loki,metrics-server,kubelet-csr-approver,cilium,descheduler}.yaml \
-  kubernetes/migrations/smoke-to-longhorn.yaml
+  tests/fixtures/smoke-to-longhorn.yaml
 
 test "$(yq -e 'select(.kind == "Service" and .spec.type == "NodePort") | .spec.ports[] | .nodePort' "$work/traefik.yaml")" = 30080
 test "$(yq -e 'select(.kind == "Gateway") | .metadata.name' "$work/traefik.yaml")" = lab

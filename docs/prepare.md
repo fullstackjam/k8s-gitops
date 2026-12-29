@@ -52,7 +52,7 @@ with the published revision.
 
 Copy the operator reference index from 1Password into
 `$K8S_GITOPS_HOME/refs.env` with permissions 0600. For a new installation use
-`ansible/refs.env.example` as the field list. Each line maps a variable to
+`infrastructure/ansible/refs.env.example` as the field list. Each line maps a variable to
 an `op://` reference using IDs. Never paste resolved values into this file.
 Run `make credentials`. It lists missing fields without reading the vault.
 A configured reference still needs a valid item and access permission.
@@ -87,12 +87,11 @@ After the preview, complete the [recovery checklist](recovery.md).
 
 ## Optional isolated boot rehearsal
 
-From the repository root, run `nix develop .#rehearsal --no-update-lock-file`
-to load the optional VM tools. This shell excludes the cloud tooling.
+The default Nix shell includes the VM tools. Booting a guest is optional.
 On a workstation with QEMU x86 emulation, talosctl at the pinned version,
 xz, jq, shasum and either genisoimage or macOS hdiutil, set TALOS_IMAGE
 to the absolute path of the nocloud.raw.xz artifact in
-`proxmox/rebuild/artifacts.tsv`. Run `make test-talos-boot`.
+`infrastructure/proxmox/rebuild/artifacts.tsv`. Run `make test-talos-boot`.
 Allow 8 GiB guest memory plus overhead. This test requires sparse file
 support and free loopback ports 55000–55002.
 

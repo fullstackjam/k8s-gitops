@@ -11,7 +11,7 @@ def require(valid, message):
 
 
 root = Path(sys.argv[1])
-inventory = Path("proxmox/pve/vm-autostart.tsv").read_text().splitlines()
+inventory = Path("infrastructure/proxmox/pve/vm-autostart.tsv").read_text().splitlines()
 require(len(inventory) == 3, "Expected three guests")
 ca = None
 for i, row in enumerate(inventory):

@@ -7,17 +7,17 @@ the architecture, service inventory, and operating guides.
 
 | Path | Purpose |
 | --- | --- |
-| `nix/` | Locked operator, documentation and boot rehearsal shells |
-| `ansible/` | Workstation orchestration and VM checks |
-| `external/` | Terraform Cloudflare resources and COS backend |
-| `kubernetes/sync/` | Cluster Flux bootstrap objects |
-| `kubernetes/cluster/` | Root Flux Kustomization and the component dependency graph |
-| `kubernetes/components/` | Platform and application manifests |
-| `proxmox/rebuild/` | Fresh PVE host, guest, and application recovery entry point |
-| `proxmox/pve/` | Proxmox host inventory and VM autostart policy |
-| `talos/` | NoCloud machine configuration, extensions and Cilium |
-| `proxmox/backup/` | COS backup program and systemd units |
-| `kubernetes/migrations/` | One-time volume migration manifests |
+| `nix/` | Pinned CLI packages for the shared Nix shell |
+| `infrastructure/ansible/` | Workstation orchestration and VM checks |
+| `infrastructure/terraform/cloudflare/` | Terraform Cloudflare resources and COS backend |
+| `kubernetes/flux/bootstrap/` | Cluster Flux bootstrap objects |
+| `kubernetes/flux/kustomizations/` | Root Flux Kustomization and the component dependency graph |
+| `kubernetes/{system,platform,monitoring,apps}/` | Platform and application manifests |
+| `infrastructure/proxmox/rebuild/` | Fresh PVE host, guest, and application recovery entry point |
+| `infrastructure/proxmox/pve/` | Proxmox host inventory and VM autostart policy |
+| `infrastructure/talos/` | NoCloud machine configuration, extensions and Cilium |
+| `infrastructure/proxmox/backup/` | COS backup program and systemd units |
+| `tests/` | Operator tests, boot rehearsal and validation fixtures |
 | `docs/` | GitHub Pages source |
 
 ## Verify changes
@@ -27,9 +27,9 @@ the architecture, service inventory, and operating guides.
 - Run `./scripts/validate-proxmox.sh` from the repository root. It requires Flux,
   kubectl, Helm, Mike Farah's yq, kubeconform, PyYAML and jsonschema.
 - Run `make handbook` for GitHub Pages changes. It runs strict MkDocs and verifies offline links.
-- For rebuild changes, run `bash proxmox/rebuild/up.sh --plan` and validate shell syntax.
+- For rebuild changes, run `bash infrastructure/proxmox/rebuild/up.sh --plan` and validate shell syntax.
 - For live verification, follow the checks in
-  [proxmox/README.md](proxmox/README.md) with an explicit Proxmox kubeconfig.
+  [infrastructure/proxmox/README.md](infrastructure/proxmox/README.md) with an explicit Proxmox kubeconfig.
 
 ## Operating boundaries
 

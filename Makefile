@@ -16,17 +16,17 @@ $(OPERATOR):
 	@python3 scripts/gitops.py $@
 
 _preflight:
-	@test -n "$$PVE_HOST" && test -f "$$SEED" && test -f "$$SOPS_AGE_KEY_FILE" && test -n "$$SETTINGS" || { echo "See ansible/README.md for required inputs"; exit 1; }
+	@test -n "$$PVE_HOST" && test -f "$$SEED" && test -f "$$SOPS_AGE_KEY_FILE" && test -n "$$SETTINGS" || { echo "See infrastructure/ansible/README.md for required inputs"; exit 1; }
 	@test "$$(git rev-parse HEAD)" = "$$(git ls-remote --exit-code https://github.com/fullstackjam/k8s-gitops.git "refs/heads/$$BRANCH" | cut -f1)"
 	@test -z "$$(git status --porcelain --untracked-files=no)"
-	ansible-playbook -i "$$PVE_HOST," ansible/site.yml --tags guard
+	ansible-playbook -i "$$PVE_HOST," infrastructure/ansible/site.yml --tags guard
 
 preview:
-	ansible-playbook -i localhost, ansible/site.yml --check
+	ansible-playbook -i localhost, infrastructure/ansible/site.yml --check
 
 _init:
 	@test -f "$$TF_BACKEND" || { echo "Set TF_BACKEND to an absolute COS backend configuration path"; exit 1; }
-	terraform -chdir=external init -input=false -backend-config="$$TF_BACKEND"
+	terraform -chdir=infrastructure/terraform/cloudflare init -input=false -backend-config="$$TF_BACKEND"
 
 smoke-test:
 	./scripts/smoke.sh
@@ -46,22 +46,22 @@ tools:
 check: validate handbook
 validate: validate-terraform validate-shell validate-ansible test validate-kubernetes
 
-validate-terraform: export TF_DATA_DIR := $(CURDIR)/external/.terraform-validation
+validate-terraform: export TF_DATA_DIR := $(CURDIR)/infrastructure/terraform/cloudflare/.terraform-validation
 validate-terraform:
-	terraform -chdir=external fmt -check -recursive
-	terraform -chdir=external init -backend=false -input=false -lockfile=readonly
-	terraform -chdir=external validate
-	terraform -chdir=external test
+	terraform -chdir=infrastructure/terraform/cloudflare fmt -check -recursive
+	terraform -chdir=infrastructure/terraform/cloudflare init -backend=false -input=false -lockfile=readonly
+	terraform -chdir=infrastructure/terraform/cloudflare validate
+	terraform -chdir=infrastructure/terraform/cloudflare test
 
 validate-shell:
-	shellcheck -x test/boot-talos.sh scripts/smoke.sh scripts/validate-proxmox.sh proxmox/rebuild/up.sh proxmox/backup/backup.sh
+	shellcheck -x tests/boot-talos.sh scripts/smoke.sh scripts/validate-proxmox.sh infrastructure/proxmox/rebuild/up.sh infrastructure/proxmox/backup/backup.sh
 
 validate-ansible:
-	ansible-playbook -i localhost, ansible/site.yml --syntax-check
+	ansible-playbook -i localhost, infrastructure/ansible/site.yml --syntax-check
 	$(MAKE) preview
 
 test:
-	python3 -m unittest discover -s test
+	python3 -m unittest discover -s tests
 
 validate-kubernetes:
 	./scripts/validate-proxmox.sh
@@ -73,4 +73,4 @@ handbook:
 
 .PHONY: test-talos-boot
 test-talos-boot:
-	bash test/boot-talos.sh
+	bash tests/boot-talos.sh

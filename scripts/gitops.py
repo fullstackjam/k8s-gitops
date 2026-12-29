@@ -44,7 +44,7 @@ SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes"]
 TARGET = "root@" + HOST
 CONTROL = str(HOME / "api.sock")
 CONFIG = HOME / "talos.yaml"
-RECOVERY = ["python3", "proxmox/rebuild/recovery.py"]
+RECOVERY = ["python3", "infrastructure/proxmox/rebuild/recovery.py"]
 
 
 def require(ok, message):
@@ -80,7 +80,7 @@ def inject(action):
                 "Use unique NAME=op://vault/item/field references only")
         if not value.startswith("op://VAULT/ITEM/"):
             refs[key] = value
-    require("BACKUP_ENV" not in refs, "Replace BACKUP_ENV with four restic references per ansible/README.md")
+    require("BACKUP_ENV" not in refs, "Replace BACKUP_ENV with four restic references per infrastructure/ansible/README.md")
     for backup_key, state_key in zip(RESTIC[2:], STATE[:2]):
         if backup_key in refs:
             require(refs[backup_key] != refs.get(state_key), "Separate COS backup and Terraform state credentials")
@@ -242,12 +242,12 @@ def main(action, keys):
         os.environ.update(values)
         run("make", "_init")
         if action in ("plan", "external", "up"):
-            run("terraform", "-chdir=external", "plan" if action == "plan" else "apply", "-input=false" if action == "plan" else "-input=true")
+            run("terraform", "-chdir=infrastructure/terraform/cloudflare", "plan" if action == "plan" else "apply", "-input=false" if action == "plan" else "-input=true")
         if action in ("up", "rebuild", "activate"):
             for key in CLOUDFLARE:
                 os.environ.pop(key, None)
             os.environ["ACTIVATE"] = str(int(action == "activate"))
-            run("ansible-playbook", "-i", HOST + ",", "ansible/site.yml")
+            run("ansible-playbook", "-i", HOST + ",", "infrastructure/ansible/site.yml")
             if action == "activate":
                 for key in STATE[:2]:
                     os.environ.pop(key, None)
