@@ -1,24 +1,67 @@
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
-  enabled: false,
-  extends: [
-    'config:recommended',
-  ],
-  ignoreTests: true,
-  automergeType: 'pr',
-  automergeStrategy: 'rebase',
-  packageRules: [
+  enabled: true,
+  extends: ['config:recommended'],
+  enabledManagers: ['github-actions', 'terraform', 'flux', 'kubernetes', 'kustomize', 'custom.regex'],
+  dependencyDashboard: { enabled: true },
+  automerge: false,
+  ignoreTests: false,
+  prConcurrentLimit: 4,
+  prHourlyLimit: 2,
+  semanticCommits: 'enabled',
+
+  flux: {
+    managerFilePatterns: ['/^kubernetes/.*[.]ya?ml$/'],
+  },
+  kubernetes: {
+    managerFilePatterns: ['/^kubernetes/.*[.]ya?ml$/'],
+  },
+
+  customManagers: [
     {
-      matchUpdateTypes: [
-        'minor',
-        'patch',
+      customType: 'regex',
+      managerFilePatterns: [
+        'infrastructure/proxmox/rebuild/cluster.sh',
       ],
-      groupName: 'all non-major dependencies',
-      groupSlug: 'all-minor-patch',
-      ignoreTests: true,
-      matchPackageNames: [
-        '*',
-      ],
+      matchStrings: ['image: (?<depName>node):(?<currentValue>[0-9]+-bookworm-slim)@(?<currentDigest>sha256:[a-f0-9]{64})'],
+      datasourceTemplate: 'docker',
+    },
+    {
+      customType: 'regex',
+      managerFilePatterns: ['kubernetes/system/gateway-api/kustomization.yaml'],
+      matchStrings: ['github[.]com/kubernetes-sigs/gateway-api/releases/download/(?<currentValue>v[0-9.]+)/standard-install[.]yaml'],
+      depNameTemplate: 'kubernetes-sigs/gateway-api',
+      datasourceTemplate: 'github-releases',
+    },
+  ],
+
+  packageRules: [
+    // Flux already tracks this image in Helm values.
+    {
+      matchManagers: ['kubernetes'],
+      matchFileNames: ['kubernetes/monitoring/kube-prometheus-stack/monitoring.yaml'],
+      matchPackageNames: ['node'],
+      enabled: false,
+    },
+    // Keep the CLI constraint aligned with the manually pinned Nix binaries.
+    {
+      matchManagers: ['terraform'],
+      matchDepTypes: ['required_version'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['github-actions'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pinDigest'],
+      groupName: 'GitHub Actions',
+    },
+    {
+      matchDatasources: ['docker'],
+      matchPackageNames: ['node'],
+      groupName: 'Node.js runtime images',
+    },
+    {
+      matchUpdateTypes: ['major'],
+      dependencyDashboardApproval: true,
     },
   ],
 }
