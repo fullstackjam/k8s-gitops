@@ -116,10 +116,8 @@ back up excluded volumes separately before wiping anything.
 
 ## Router and fresh installation
 
-1. Set the LAN gateway to 192.168.2.1/24. Run `make router` to print a
-   dnsmasq fragment. Review it against the firmware and existing DHCP pool.
-   Replace overlapping ranges and map records into the firmware UI if needed.
-   No router connection is made. Keep .10 and .200 reserved.
+1. Set the LAN gateway to 192.168.2.1/24. Verify the existing
+   [DHCP reservations](../../docs/network.md) and keep .10 and .200 reserved.
 2. Install standalone PVE with the host, bridge and ZFS settings above.
    Confirm outbound access, SSH trust and Debian sources. Use one private
    K8S_GITOPS_HOME per host. Run `make doctor` only on the fresh host. It checks
@@ -152,18 +150,16 @@ the published revision and performs these stages in order.
 3. Apply Flux, seed credentials and Longhorn. Restore Kuma and MongoDB once,
    reconcile applications and verify LAN storage and authenticated Health reads.
 
-Set `SNAPSHOT` to a COS snapshot ID before first use to override latest.
+Set `SNAPSHOT` before `make backup`. New archives pin the verified ID.
 Retries reuse the pinned snapshot. Never run this play against the original
 untagged cluster. A second restore requires a new environment.
 
 ## LAN and activation
 
 Reserve the [three fixed MACs](../proxmox/pve/README.md) on R28S. Exclude
-192.168.2.200 from DHCP. Resolve draw, speedtest, ntfy and dex under
-`lab.fullstackjam.com` to 192.168.2.200. Override auth.lab.fullstackjam.com
-to 192.168.2.100 for the Kanidm TLS NodePort. The clients and CoreDNS must
-resolve these names. DNS-01 uses the public authoritative zone. None of
-the services below have public Tunnel routes.
+192.168.2.200 from DHCP. Smoke tests pin HTTPS requests for the gateway to
+192.168.2.200 and Kanidm to 192.168.2.100. DNS-01 uses the public zone.
+Browser access to these URLs requires independent hostname resolution.
 
 | LAN URL | Service |
 | --- | --- |
@@ -174,7 +170,7 @@ the services below have public Tunnel routes.
 | https://auth.lab.fullstackjam.com:30444 | Kanidm directly over TLS |
 
 For a fresh setup, connect kubectl through the [private API forward](../proxmox/README.md).
-Run `make smoke-test` with an explicit Proxmox KUBECONFIG and trusted LAN DNS.
+Run `make smoke-test` with an explicit Proxmox KUBECONFIG and a route to the LAN.
 The public connector waits for the Tunnel Secret during LAN acceptance.
 The new Alertmanager configuration mirrors warning and critical webhooks to
 the local ntfy alerts topic as JSON. The original notification paths remain

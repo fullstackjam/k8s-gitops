@@ -33,6 +33,27 @@ class Deployment(unittest.TestCase):
             for k in batch:
                 del graph[k]
 
+    def test_cold_start_waits_for_data_and_fails_closed(self):
+        path = Path("kubernetes/flux/kustomizations/reconciliation.yaml")
+        data = next(d["spec"] for d in yaml.safe_load_all(path.read_text())
+                    if d["metadata"]["name"] == "proxmox-cloudlab-data")
+        self.assertTrue(data["wait"])
+        self.assertEqual(data["timeout"], "45m")
+        script = Path("infrastructure/proxmox/rebuild/cluster.sh").read_text()
+        loop = script[script.index("for component in"):].split("\ndone", 1)[0] + "\ndone"
+        fixture = """
+kube() {
+    echo "$*"
+    [[ "$*" != *"condition=Ready kustomization/proxmox-cloudlab-data"* ]]
+}
+die() { exit 42; }
+"""
+        result = subprocess.run(["bash", "-eu", "-c", fixture + loop], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn("proxmox-cloudlab-data --timeout=55m", result.stdout)
+        self.assertIn("status.phase=Pending", result.stderr)
+        self.assertNotIn("proxmox-controllers", result.stdout)
+
     def test_each_service_has_one_flux_owner(self):
         base = Path("kubernetes")
         groups = base / "flux/kustomizations"

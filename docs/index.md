@@ -4,18 +4,18 @@ Use this checklist from the operator workstation. Open the matching documentatio
 from the checkout you will deploy. The published site follows master.
 
 !!! warning "Protect the running cluster"
-    The existing k3s installation follows `redesign/proxmox`. Leave its Flux
-    source alone. Use the Talos workflow only on a fresh standalone host.
+    Leave the running Flux source unchanged. Keep the legacy k3s branch
+    separate and use the Talos workflow only on a fresh standalone host.
     Bare `make` runs a live rebuild. Start with `make preview`.
 
-## Before the router arrives
+## Before reinstalling PVE
 
 | Check | Evidence to keep outside the repository |
 | --- | --- |
 | [Workstation](prepare.md) | Clean published branch and commit, passing validation and an accessible 1Password reference map |
 | [Infrastructure](prepare.md#preview-cloud-changes) | Terraform plan with the intended import and two scoped tokens, no changes to existing services |
 | [Recovery](recovery.md) | Verified seed on another device, usable age key, selected COS snapshot ID and separate copies of excluded data |
-| [Network](network.md) | Reviewed DHCP and DNS entries, WAN settings and a fallback management connection |
+| [Network](network.md) | Reviewed DHCP reservations, WAN settings and a fallback management connection |
 
 ## During the outage
 

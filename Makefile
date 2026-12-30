@@ -10,7 +10,7 @@ IDENTITY := identity-init onboard-user reset-password list-users
 $(IDENTITY):
 	@python3 scripts/identity.py $@
 
-OPERATOR := setup-ssh config-home credentials up backup check-backup doctor router kubeconfig disconnect verify activate init plan external rebuild preflight
+OPERATOR := setup-ssh config-home credentials up backup check-backup doctor kubeconfig disconnect verify activate init plan external rebuild preflight
 .PHONY: $(OPERATOR) _preflight _init preview smoke-test validate
 $(OPERATOR):
 	@python3 scripts/gitops.py $@

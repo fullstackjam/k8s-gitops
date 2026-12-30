@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tarfile
@@ -22,7 +21,6 @@ def config_home():
 
 HOME = config_home()
 HOST = os.environ.get("PVE_HOST") or "192.168.2.10"
-DNS = {**{x: "192.168.2.200" for x in ("draw", "speedtest", "ntfy", "dex")}, "auth": "192.168.2.100"}
 STATE = "TENCENTCLOUD_SECRET_ID TENCENTCLOUD_SECRET_KEY STATE_BUCKET STATE_REGION".split()
 CLOUDFLARE = "CLOUDFLARE_API_TOKEN TF_VAR_token_provisioner TF_VAR_account_id TF_VAR_tunnel_id".split()
 PLATFORM = "AGE_IDENTITY GRAFANA_CLIENT NTFY_PUBLISHER NTFY_SUBSCRIBER".split()
@@ -58,15 +56,6 @@ def run(*args, **kwargs):
 
 def read(*args, **kwargs):
     return run(*args, stdout=subprocess.PIPE, **kwargs).stdout
-
-
-def router():
-    print("# LAN 192.168.2.1/24. Keep .10 and .200 outside dynamic DHCP.")
-    print("dhcp-range=192.168.2.120,192.168.2.199,255.255.255.0,12h")
-    for i in range(3):
-        print(f"dhcp-host=02:29:23:30:00:0{i},192.168.2.10{i},talos-10{i}")
-    for name, ip in DNS.items():
-        print(f"host-record={name}.lab.fullstackjam.com,{ip}")
 
 
 def inject(action):
@@ -118,6 +107,7 @@ def backup(tmp, values, recipient):
     work = tmp / "verify"
     work.mkdir()
     run(*RECOVERY, "prepare", seed, work, os.environ.get("SNAPSHOT", "latest"))
+    (seed / "snapshot-id").write_bytes((work / "snapshot-id").read_bytes())
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w:gz") as tar:
         tar.add(seed, arcname=seed.name)
@@ -134,8 +124,6 @@ def backup(tmp, values, recipient):
 def doctor():
     for tool in "age sops restic git ssh ansible-playbook terraform kubectl flux helm jq yq curl".split():
         require(shutil.which(tool), "Missing " + tool)
-    for name, ip in DNS.items():
-        require(socket.gethostbyname(name + ".lab.fullstackjam.com") == ip, "Check LAN DNS for " + name)
     run(*SSH, TARGET, """set -eu
 test "$(hostname -s)" = pve
 test ! -e /etc/pve/corosync.conf
@@ -184,8 +172,6 @@ def main(action, keys):
     os.environ.pop("KUBECONFIG", None)
     if action == "config-home":
         return print(HOME)
-    if action == "router":
-        return router()
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", HOST), "Invalid PVE_HOST")
     require(not HOME.is_relative_to(Path.cwd()), "Keep K8S_GITOPS_HOME outside Git")
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)

@@ -39,9 +39,8 @@ make up
 
 The entry point verifies that the checkout matches the published branch. It
 defaults to `master`. To rehearse an approved review branch on a disposable PVE
-host, clone that branch and set `BRANCH=<branch>`. The default recovery point
-is the latest COS snapshot. Use `SNAPSHOT=<id>` for an explicit
-snapshot. The job pins the selected snapshot for retries.
+host, clone that branch and set `BRANCH=<branch>`. New recovery archives select the verified COS snapshot.
+For older archives set `SNAPSHOT=<id>` to override latest. The job pins the selected snapshot for retries.
 
 Ordinary `make up` ends at LAN acceptance. After confirming that the old
 Cloudflare Tunnel connector and writers are stopped, run

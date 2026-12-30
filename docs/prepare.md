@@ -32,7 +32,6 @@ export K8S_GITOPS_HOME="$(make -s config-home)"
 export PVE_HOST=192.168.2.10
 mkdir -p -m 700 "$K8S_GITOPS_HOME"
 make preview
-make router
 make check
 ```
 
@@ -41,7 +40,7 @@ omit that step. Use `make help` to list safe entry points. Bare `make` starts
 live provisioning. Run `make check` before the outage while public downloads
 are available. The lock file does not cache Helm charts or OS images.
 
-Save `site/k8s-gitops.html` and the printed router settings on the workstation before disconnecting the old network.
+Save `site/k8s-gitops.html` and a copy of the current router settings on the workstation before disconnecting the old network.
 
 The preview should list IDs 100–102. Validation uses mocked cloud providers
 and downloads public artifacts. Neither proves access to a real cluster.
