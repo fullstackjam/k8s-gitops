@@ -107,7 +107,10 @@ def read_archive():
     raw = run("age", "--decrypt", "-i", os.environ["SOPS_AGE_KEY_FILE"], os.environ["SEED"])
     files = {}
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as archive:
-        for name in ("ssh.pub", "backup.env", "secrets.json", "kuma-users.json"):
+        names = ["ssh.pub", "backup.env", "secrets.json", "kuma-users.json"]
+        if "cloudlab-seed/snapshot-id" in archive.getnames():
+            names.append("snapshot-id")
+        for name in names:
             member = archive.getmember("cloudlab-seed/" + name)
             if not member.isfile() or member.size > 2**22:
                 raise ValueError("Invalid recovery archive")

@@ -22,10 +22,8 @@ The API, etcd and Kubernetes node addresses stay on the private bridge.
 | Kubernetes API | 172.29.233.10 | Talos control-plane VIP on port 6443 |
 | Talos nodes | 172.29.233.11–13 | Talos API on port 50000, etcd and overlay |
 
-Keep the VIP outside the DHCP pool. Set LAN DNS for draw, speedtest, dex and
-ntfy under `lab.fullstackjam.com` to the VIP. Use a separate record for
-`auth.lab.fullstackjam.com` pointing to a node on port 30444. Kanidm serves
-its own TLS. Keep the router from forwarding administration or NodePort
+Keep the VIP outside the DHCP pool. Smoke tests use per-request address
+overrides for the VIP and Kanidm on 192.168.2.100:30444. Keep the router from forwarding administration or NodePort
 traffic from the internet. Public application routes use Cloudflare Tunnel.
 
 ## Private API access

@@ -19,6 +19,14 @@ kubeconfigs, backup contents and plan details before sharing diagnostics.
 
 ## During provisioning
 
+On a cold cluster, Flux allows 45 minutes for the data applications.
+The rebuild waits up to 55 minutes for this component and 25 minutes for
+each other component in the LAN recovery loop. A timeout stops activation.
+Inspect the reported component and Pending pods. Use
+`kubectl -n <namespace> describe pod <pod>` to distinguish image download
+progress from registry authorization errors or volume attachment failures.
+Check registry access from the guest network before retrying.
+
 Keep `/var/lib/cloudlab-talos`, the three NoCloud ISOs and the encrypted
 seed intact. Do not delete ownership files to force a second run.
 
@@ -32,7 +40,7 @@ seed intact. Do not delete ownership files to force a second run.
 | Data volume not Ready | Verify virtio0 serial LABDATA100, LABDATA101 or LABDATA102. Stop before formatting or replacing disks |
 | Bootstrap outcome unknown | Inspect etcd membership first. Do not repeat bootstrap, delete the marker or initialize another member blindly |
 | Restore already recorded | Compare the cos-recovery ConfigMap with the chosen snapshot. Never overwrite a working cluster to change snapshots |
-| 443 or 30444 fails | Check LAN DNS, client trust, Cilium announcement, certificate status and the DNS-01 challenge |
+| 443 or 30444 fails | Check the pinned destination and WireGuard routes, client trust, Cilium announcement, certificate status and the DNS-01 challenge |
 | Tunnel public check fails | Inspect connector readiness and compare whoami with the new pod. Keep old writers stopped until the active origin is established |
 
 After a correctable failure, use `make rebuild` only if the Terraform outputs

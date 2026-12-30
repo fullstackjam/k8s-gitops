@@ -8,10 +8,9 @@ Use one DHCP server on the LAN. If the old router remains as an AP, disable
 its DHCP server and give it a different management address.
 
 Set the R28S LAN to 192.168.2.1/24 and advertise it as gateway and DNS.
-Run `make router` locally. It prints dnsmasq directives without contacting the
-router. Use the firmware's DHCP and local DNS UI or merge the directives
-into its supported configuration. Replace overlapping pools. Avoid adding a
-second range to a firmware-generated DHCP configuration.
+Check the existing reservations below before creating the VMs. Keep the
+host, node and Traefik addresses outside the dynamic pool. Rebuilding PVE
+does not require changing R28S when these mappings already match.
 
 | Device | MAC on vmbr0 | LAN address | Private address |
 | --- | --- | --- | --- |
@@ -27,26 +26,25 @@ before they appear online. Leave .200 free of static hosts and DHCP leases.
 Check that the firmware permits reservations outside its dynamic pool.
 If it does not, configure explicit exclusions and reservations in its supported UI.
 
-## Confirm the DNS answers
+## Verify private endpoints without local DNS
 
-Renew the workstation lease. Check the resolver used by the client, including
-any VPN, DNS filtering or browser overrides. Run this on the workstation.
+Keep the three reservations above. Reusing the same MACs after reinstalling
+PVE preserves the leases even when the VM IDs change. Never start both
+sets of VMs on the same LAN with identical MACs.
+
+The workstation needs a route to the LAN through a local link or WireGuard.
+The smoke tests use curl with per-request address overrides. They preserve
+the HTTP host, TLS server name and certificate verification. After provisioning,
+test the two destinations directly from the workstation.
 
 ```sh
-python3 - <<'PY'
-import socket
-for name in ("draw", "speedtest", "ntfy", "dex", "auth"):
-    host = name + ".lab.fullstackjam.com"
-    ip = socket.gethostbyname(host)
-    print(host, ip)
-    assert ip == ("192.168.2.100" if name == "auth" else "192.168.2.200")
-PY
+curl --noproxy '*' --resolve draw.lab.fullstackjam.com:443:192.168.2.200 -fsS https://draw.lab.fullstackjam.com/ -o /dev/null
+curl --noproxy '*' --resolve auth.lab.fullstackjam.com:30444:192.168.2.100 -fsS https://auth.lab.fullstackjam.com:30444/status
 ```
 
-These answers should exist before the VMs start. HTTPS will work only after
-the applications, L2 announcements and certificates are ready. Kanidm uses
-port 30444 on .100. All other listed names use 443 on .200. Keep DNS-01
-challenges publicly resolvable. No WAN port forwards are required.
+These overrides apply only to the command. Browser links and interactive
+SSO still require reachable issuer hostnames. Preserve public DNS-01
+validation and ordinary upstream DNS for downloads.
 
 ## Install PVE
 

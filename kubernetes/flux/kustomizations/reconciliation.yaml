@@ -90,7 +90,7 @@ spec:
     - name: proxmox-cloudlab-apps
     - name: proxmox-storage
   interval: 5m
-  timeout: 12m
+  timeout: 45m
   path: ./kubernetes/flux/kustomizations/data
   prune: true
   wait: true

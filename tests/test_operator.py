@@ -69,11 +69,17 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
         self.env["K8S_GITOPS_HOME"] = str(self.home)
         self.assertEqual(self.invoke("config-home").strip(), str(self.home.resolve()))
 
-    def test_router(self):
-        data = self.invoke("router")
+    def test_plan_matches_existing_reservations(self):
+        self.invoke("router", False)
+        data = subprocess.check_output(
+            ["bash", "infrastructure/proxmox/rebuild/up.sh", "--plan"], cwd=ROOT, text=True)
+        guide = (ROOT / "docs/network.md").read_text()
         for i in range(3):
-            self.assertIn(f"dhcp-host=02:29:23:30:00:0{i},192.168.2.10{i}", data)
-        self.assertEqual(data.count("host-record="), 5)
+            mac = f"02:29:23:30:00:0{i}"
+            self.assertRegex(data, f"talos-10{i} .*{mac} DHCP")
+            self.assertIn(f"| talos-10{i} | {mac} | 192.168.2.10{i} |", guide)
+        self.assertNotIn("host-record=", data)
+        self.assertNotIn("lab.fullstackjam.com", data)
         self.assertFalse(self.log.exists())
 
     def test_gate(self):
@@ -144,9 +150,12 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
                 for key in gitops.RESTIC:
                     self.assertEqual(parsed[key], values[key])
                 args[-1].mkdir()
-                (args[-1] / "backup.env").write_text("mock")
+                for name in ("backup.env", "ssh.pub", "kuma-users.json", "secrets.json"):
+                    (args[-1] / name).write_text("mock")
             elif not valid:
                 raise ValueError("snapshot failed")
+            else:
+                (args[-2] / "snapshot-id").write_text("a" * 64)
 
         with patch.object(gitops, "HOME", self.home), patch.object(gitops, "run", simulate):
             for valid in (False, True):
@@ -155,6 +164,9 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
                     if valid:
                         gitops.backup(Path(tmp), values, pub)
                         self.assertNotEqual(destination.read_bytes(), b"previous")
+                        from scripts.seed import read_archive
+                        with patch.dict(os.environ, SEED=str(destination), SOPS_AGE_KEY_FILE=str(Path(tmp) / "key")):
+                            self.assertEqual(read_archive()["snapshot-id"], b"a" * 64)
                     else:
                         with self.assertRaises(ValueError):
                             gitops.backup(Path(tmp), values, pub)
@@ -167,24 +179,37 @@ if 'rev-parse' in args or 'ls-remote' in args: print('abc')
             (self.home / name).symlink_to(shutil.which(name))
         self.fake("yq", "print('proxmox-cloudlab-public')")
         self.fake("jq", "import sys; sys.stdin.read()")
-        self.fake("curl", "print('{}')")
+        self.fake("curl", """import os,sys
+assert '--noproxy' in sys.argv and '*' in sys.argv
+assert '-k' not in sys.argv and '--insecure' not in sys.argv
+with open(os.environ['LOG'], 'a') as output:
+    print('curl', *sys.argv[1:], file=output)
+print('{}')
+""")
         self.invoke("activate")
         calls = self.log.read_text()
         self.assertLess(calls.index("get nodes talos-100"), calls.index("--tags guard"))
         self.assertIn("ansible-playbook -i 192.168.2.10, infrastructure/ansible/site.yml 1", calls)
         self.assertIn("kustomization/proxmox-cloudlab-public", calls)
+        for service in ("draw", "speedtest", "ntfy", "dex", "auth"):
+            target = "30444:192.168.2.100" if service == "auth" else "443:192.168.2.200"
+            self.assertIn(f"--resolve {service}.lab.fullstackjam.com:{target}", calls)
         self.assertIn("systemctl is-active cloudlab-backup.timer", calls)
         self.assertNotIn("terraform -chdir=infrastructure/terraform/cloudflare apply", calls)
 
-    def test_doctor_fails_on_wrong_dns_before_ssh(self):
+    def test_doctor_requires_tools_but_no_private_dns(self):
         from unittest.mock import patch
         from scripts import gitops
-        with patch.object(gitops.shutil, "which", return_value="/fixture"), \
-                patch.object(gitops.socket, "gethostbyname", return_value="192.168.2.1"), \
-                patch.object(gitops, "run") as command:
-            with self.assertRaisesRegex(SystemExit, "Check LAN DNS"):
+        with patch("socket.gethostbyname", side_effect=AssertionError("Unexpected DNS lookup")), \
+                patch.object(gitops.shutil, "which") as which, patch.object(gitops, "run") as command:
+            which.return_value = None
+            with self.assertRaisesRegex(SystemExit, "Missing age"):
                 gitops.doctor()
             command.assert_not_called()
+            which.return_value = "/fixture"
+            gitops.doctor()
+            command.assert_called_once()
+            self.assertIn(gitops.TARGET, command.call_args.args)
 
     def test_reference_inventory_is_offline_and_redacted(self):
         (self.home / "refs.env").write_text("AGE_IDENTITY=op://fixture/secret/private\n")

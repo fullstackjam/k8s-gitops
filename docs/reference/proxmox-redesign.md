@@ -10,7 +10,7 @@ VM 101 hosts the AVX-dependent MongoDB workload. Startup order is 100,
 
 | Owner | Responsibility | Durable record |
 | --- | --- | --- |
-| R28S | LAN gateway, DHCP reservations and local DNS | Router export and reviewed address plan |
+| R28S | LAN gateway, DHCP reservations and WireGuard | Router export and reviewed address plan |
 | Terraform | Read existing origin records, adopt Tunnel, provision two account tokens | Private versioned COS state |
 | Ansible | Verify the host and revision, run the PVE stages and transfer selected inputs | Repository and encrypted operator seed |
 | PVE | Private bridge, ordered VM startup, guest disks and scheduled application backups | Host configuration, protected NoCloud media and rebuild directory |

@@ -20,11 +20,16 @@ kubectl -n longhorn-system get volumes.longhorn.io -o json | jq -e '
       (.status.state != "attached" or .status.robustness == "healthy"))'
 kubectl -n cloudlab-lab get configmap cos-recovery -o json | jq -e '.data.snapshot | test("^[a-f0-9]{64}$")'
 kubectl get helmreleases -A
+# Pin each connection while preserving the TLS server name and HTTP host.
+lan_https() {
+    local host="$1.lab.fullstackjam.com" port="$2" address="$3" path="$4"
+    curl -fsS --noproxy '*' --max-time 10 --resolve "$host:$port:$address" "https://$host:$port$path"
+}
 for endpoint in draw speedtest ntfy; do
-    curl -fsS --max-time 10 "https://$endpoint.lab.fullstackjam.com/" >/dev/null
+    lan_https "$endpoint" 443 192.168.2.200 / >/dev/null
 done
-curl -fsS --max-time 10 https://auth.lab.fullstackjam.com:30444/status >/dev/null
-curl -fsS --max-time 10 https://dex.lab.fullstackjam.com/.well-known/openid-configuration |
+lan_https auth 30444 192.168.2.100 /status >/dev/null
+lan_https dex 443 192.168.2.200 /.well-known/openid-configuration |
     jq -e '.issuer == "https://dex.lab.fullstackjam.com"' >/dev/null
 kubectl -n cloudlab-lab rollout status statefulset/loki --timeout=45s
 kubectl -n node-agents rollout status daemonset/alloy --timeout=45s

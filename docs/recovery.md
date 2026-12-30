@@ -13,7 +13,7 @@ before stopping anything.
 | COS restic snapshot | Sanitized Kuma database and compressed Health MongoDB archive | Kuma users, notifications and other PVCs |
 | Encrypted recovery seed | Kuma user rows, selected application Secrets, connector and backup configuration | MongoDB and Kuma data files |
 | 1Password | Recovery identity, deployment credentials and references | Changes made after the last export |
-| Independent machine backup | A possible return to k3s if restored and tested | Writes made after the backup |
+| Independent machine backup | A possible return to the source cluster if restored and tested | Writes made after the backup |
 
 Preserve n8n workflows and its encryption key together if they matter.
 The replacement intentionally starts n8n empty. Export UI-only Grafana
@@ -39,14 +39,20 @@ current enough for the outage.
 2. Confirm a successful **source** backup after the last required write.
    The export command consumes an existing COS snapshot. It does not start
    a fresh database dump. Confirm the timestamp and retained snapshot ID.
-3. If the source kubeconfig points at loopback, establish its original SSH
-   forward first. The new Talos API forward cannot serve this purpose.
-   For the original k3s loopback configuration, set LAB_IP to the current
-   source guest address and keep this command running in a separate terminal.
+3. Check the 1Password `SOURCE_CONFIG` reference against the **current Talos
+   cluster**. A legacy k3s export or the new cluster's API forward can point
+   to a different database. With the same source kubeconfig and tunnel used
+   for export, compare the nodes and the Flux revision to the running system.
 
 ```sh
-ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:16443:127.0.0.1:6443 ubuntu@"$LAB_IP"
+kubectl --kubeconfig "${SOURCE_KUBECONFIG:?select the current source}" get nodes -o wide
+kubectl --kubeconfig "$SOURCE_KUBECONFIG" -n flux-system get gitrepository proxmox-lab
+kubectl --kubeconfig "$SOURCE_KUBECONFIG" -n cloudlab-lab rollout status deploy/uptime-kuma --timeout=60s
 ```
+
+The commands above only inspect the supplied file. The export itself reads
+`SOURCE_CONFIG` from 1Password. If the endpoint uses loopback, keep the
+source SSH forward open until the export completes.
 
 Run the following while the source is still working.
 
@@ -61,9 +67,14 @@ stream, and tests an age encryption round trip. A full MongoDB restore
 is verified later on the replacement. A failed check leaves the previous
 seed in place. Never interpret an old file as evidence of a successful run.
 
-Record the printed snapshot ID privately. Set `SNAPSHOT` to that ID in
-the installation shell and keep it through activation. The default is
-`latest` until the first host restore pins a snapshot. Retain the selected
+Before reading Secrets, export checks for three Ready Talos control-plane
+nodes named talos-100 through talos-102. Verify the source API and CA separately
+because rehearsals can reuse these names.
+
+New encrypted seeds include the verified snapshot ID. Both verification and
+restore use that ID and reject a conflicting selection. Set `SNAPSHOT` before
+`make backup` to choose a specific export. For older archives, set it explicitly
+before verification and keep it through activation. Retain the selected
 snapshot for the entire outage. The normal retention policy is 30 days.
 
 ## Wipe decision

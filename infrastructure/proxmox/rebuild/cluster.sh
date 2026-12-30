@@ -120,7 +120,14 @@ kube apply -f - < "$root/kubernetes/flux/bootstrap/cluster.yaml"
 for component in proxmox-lab proxmox-smoke proxmox-cloudlab-data proxmox-controllers proxmox-bindings \
     proxmox-observability proxmox-utilities proxmox-identity proxmox-cloudlab-monitoring; do
     kube -n flux-system wait --for=create "kustomization/$component" --timeout=300s
-    kube -n flux-system wait --for=condition=Ready "kustomization/$component" --timeout=1200s
+    # Allow a cold image pull plus one Flux reconciliation interval.
+    timeout=25m
+    if [[ "$component" == proxmox-cloudlab-data ]]; then timeout=55m; fi
+    if ! kube -n flux-system wait --for=condition=Ready "kustomization/$component" --timeout="$timeout"; then
+        kube -n flux-system get "kustomization/$component" >&2 || true
+        kube get pods -A --field-selector=status.phase=Pending -o wide >&2 || true
+        die "Flux component $component did not become ready within $timeout."
+    fi
 done
 curl -fsS --retry 3 --max-time 10 "http://$(guest_ip 100):30080/id"
 kube -n cloudlab-lab exec deploy/health-auto-export -c server -- node -e '

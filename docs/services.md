@@ -2,7 +2,12 @@
 
 ## LAN acceptance
 
-| Browser address | Expected behavior |
+Run `make verify` for the [address-pinned HTTPS checks](network.md#verify-private-endpoints-without-local-dns).
+The hostnames below identify TLS routes. Opening them in a browser requires
+client-side name resolution, including both redirects for interactive SSO.
+Keep Grafana local login available.
+
+| HTTPS route | Expected behavior |
 | --- | --- |
 | https://draw.lab.fullstackjam.com | Excalidraw opens. Preserve browser-local work separately |
 | https://speedtest.lab.fullstackjam.com | OpenSpeedTest loads |
@@ -95,3 +100,26 @@ Talos identity and etcd snapshots off-host. Maintain one control plane at a
 time. All replicas share physical power and storage. Check quorum and
 Longhorn volume health between reboots. Single-replica workloads may stop
 while their guest is offline.
+
+## Capacity before a rebuild
+
+The three guests have 12 virtual CPUs and 24 GiB of RAM in total. The nine
+single-replica Deployments and StatefulSets under `kubernetes/apps` request
+430m CPU and 1008 MiB of memory for their regular containers.
+
+| Workload | CPU request | Memory request |
+| --- | ---: | ---: |
+| Health Auto Export and MongoDB | 150m | 512 MiB |
+| n8n | 100m | 256 MiB |
+| Homepage, Whoami and Uptime Kuma | 150m | 192 MiB |
+| Excalidraw, Speedtest and Smoke | 30m | 48 MiB |
+
+These totals exclude Jobs, Talos, control-plane services, monitoring, storage
+and other platform components. Prometheus alone requests 512 MiB and has a
+2 GiB limit. Review node allocatable memory, peak usage during a backup and
+storage recovery before reducing requests. Longhorn defaults to one replica.
+A volume can remain unavailable while its only replica is offline. Verify
+the actual replica count and an independent backup before stopping a node,
+then confirm that the volume reattaches and the smoke marker survives. Check for Pending pods
+and OOM kills during a single-node restart. Single replicas can interrupt
+service during rescheduling even when spare capacity is available.

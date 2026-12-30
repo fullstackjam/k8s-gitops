@@ -73,10 +73,24 @@ def selected_secrets(path):
     return found
 
 
+def check_source(nodes):
+    expected = {"talos-100", "talos-101", "talos-102"}
+    if len(nodes) != 3 or {node["metadata"]["name"] for node in nodes} != expected:
+        raise ValueError("Unexpected Talos source nodes")
+    for node in nodes:
+        status = node["status"]
+        if ("node-role.kubernetes.io/control-plane" not in node["metadata"].get("labels", {})
+                or not status["nodeInfo"]["osImage"].startswith("Talos")
+                or not any(c["type"] == "Ready" and c["status"] == "True" for c in status["conditions"])):
+            raise ValueError("Expected three Ready Talos control-plane nodes")
+
+
 def export_seed(args):
     args.destination.mkdir(mode=0o700)
     backup_env(args.backup_env)
     kube = ["kubectl", "--kubeconfig", str(args.kubeconfig)]
+    check_source(json.loads(invoke(kube + ["get", "nodes", "-o", "json"],
+                                   stdout=subprocess.PIPE).stdout)["items"])
     items = []
     for (namespace, name), keys in SECRET_KEYS.items():
         secret = json.loads(invoke(kube + ["-n", namespace, "get", "secret", name, "-o", "json"],
@@ -121,6 +135,18 @@ def restore_kuma(incoming, users):
             raise ValueError("Restored Kuma users missing from the standalone database")
 
 
+def selected_snapshot(seed, requested):
+    archived = seed / "snapshot-id"
+    if not archived.exists():
+        return requested
+    snapshot = archived.read_text().strip()
+    if not re.fullmatch(r"[0-9a-f]{64}", snapshot):
+        raise ValueError("Invalid archived snapshot ID")
+    if requested != "latest" and not snapshot.startswith(requested):
+        raise ValueError("Snapshot differs from the verified recovery archive")
+    return snapshot
+
+
 def prepare_snapshot(args):
     seed, work = args.seed, args.workspace
     selected_secrets(seed / "secrets.json")
@@ -133,6 +159,7 @@ def prepare_snapshot(args):
         restic.append("--no-lock")
     def read(*arguments):
         return invoke(restic + list(arguments), env=env, stdout=subprocess.PIPE).stdout
+    args.snapshot = selected_snapshot(seed, args.snapshot)
     pin = work / "snapshot-id"
     if pin.exists():
         snapshot = pin.read_text().strip()
