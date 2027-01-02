@@ -865,7 +865,7 @@ before stopping anything.</p>
 </tr>
 <tr>
 <td>Independent machine backup</td>
-<td>A possible return to k3s if restored and tested</td>
+<td>A possible return to the source cluster if restored and tested</td>
 <td>Writes made after the backup</td>
 </tr>
 </tbody>
@@ -891,13 +891,18 @@ current enough for the outage.</p>
 <li>Confirm a successful <strong>source</strong> backup after the last required write.
    The export command consumes an existing COS snapshot. It does not start
    a fresh database dump. Confirm the timestamp and retained snapshot ID.</li>
-<li>If the source kubeconfig points at loopback, establish its original SSH
-   forward first. The new Talos API forward cannot serve this purpose.
-   For the original k3s loopback configuration, set LAB_IP to the current
-   source guest address and keep this command running in a separate terminal.</li>
+<li>Check the 1Password <code>SOURCE_CONFIG</code> reference against the <strong>current Talos
+   cluster</strong>. A legacy k3s export or the new cluster's API forward can point
+   to a different database. With the same source kubeconfig and tunnel used
+   for export, compare the nodes and the Flux revision to the running system.</li>
 </ol>
-<pre><code class="language-sh">ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:16443:127.0.0.1:6443 ubuntu@&quot;$LAB_IP&quot;
+<pre><code class="language-sh">kubectl --kubeconfig &quot;${SOURCE_KUBECONFIG:?select the current source}&quot; get nodes -o wide
+kubectl --kubeconfig &quot;$SOURCE_KUBECONFIG&quot; -n flux-system get gitrepository proxmox-lab
+kubectl --kubeconfig &quot;$SOURCE_KUBECONFIG&quot; -n cloudlab-lab rollout status deploy/uptime-kuma --timeout=60s
 </code></pre>
+<p>The commands above only inspect the supplied file. The export itself reads
+<code>SOURCE_CONFIG</code> from 1Password. If the endpoint uses loopback, keep the
+source SSH forward open until the export completes.</p>
 <p>Run the following while the source is still working.</p>
 <pre><code class="language-sh">make credentials
 make backup
@@ -907,9 +912,13 @@ exports, checks SQLite integrity and schema compatibility, reads the gzip
 stream, and tests an age encryption round trip. A full MongoDB restore
 is verified later on the replacement. A failed check leaves the previous
 seed in place. Never interpret an old file as evidence of a successful run.</p>
-<p>Record the printed snapshot ID privately. Set <code>SNAPSHOT</code> to that ID in
-the installation shell and keep it through activation. The default is
-<code>latest</code> until the first host restore pins a snapshot. Retain the selected
+<p>Before reading Secrets, export checks for three Ready Talos control-plane
+nodes named talos-100 through talos-102. Verify the source API and CA separately
+because rehearsals can reuse these names.</p>
+<p>New encrypted seeds include the verified snapshot ID. Both verification and
+restore use that ID and reject a conflicting selection. Set <code>SNAPSHOT</code> before
+<code>make backup</code> to choose a specific export. For older archives, set it explicitly
+before verification and keep it through activation. Retain the selected
 snapshot for the entire outage. The normal retention policy is 30 days.</p>
 <h2 id="wipe-decision">Wipe decision</h2>
 <ul>

@@ -288,10 +288,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#before-the-router-arrives" class="md-nav__link">
+  <a href="#before-reinstalling-pve" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Before the router arrives
+        Before reinstalling PVE
       
     </span>
   </a>
@@ -728,10 +728,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#before-the-router-arrives" class="md-nav__link">
+  <a href="#before-reinstalling-pve" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Before the router arrives
+        Before reinstalling PVE
       
     </span>
   </a>
@@ -785,11 +785,11 @@
 from the checkout you will deploy. The published site follows master.</p>
 <div class="admonition warning">
 <p class="admonition-title">Protect the running cluster</p>
-<p>The existing k3s installation follows <code>redesign/proxmox</code>. Leave its Flux
-source alone. Use the Talos workflow only on a fresh standalone host.
+<p>Leave the running Flux source unchanged. Keep the legacy k3s branch
+separate and use the Talos workflow only on a fresh standalone host.
 Bare <code>make</code> runs a live rebuild. Start with <code>make preview</code>.</p>
 </div>
-<h2 id="before-the-router-arrives">Before the router arrives</h2>
+<h2 id="before-reinstalling-pve">Before reinstalling PVE</h2>
 <table>
 <thead>
 <tr>
@@ -812,7 +812,7 @@ Bare <code>make</code> runs a live rebuild. Start with <code>make preview</code>
 </tr>
 <tr>
 <td><a href="network/">Network</a></td>
-<td>Reviewed DHCP and DNS entries, WAN settings and a fallback management connection</td>
+<td>Reviewed DHCP reservations, WAN settings and a fallback management connection</td>
 </tr>
 </tbody>
 </table>

@@ -835,6 +835,13 @@ kubeconfigs, backup contents and plan details before sharing diagnostics.</p>
 </tbody>
 </table>
 <h2 id="during-provisioning">During provisioning</h2>
+<p>On a cold cluster, Flux allows 45 minutes for the data applications.
+The rebuild waits up to 55 minutes for this component and 25 minutes for
+each other component in the LAN recovery loop. A timeout stops activation.
+Inspect the reported component and Pending pods. Use
+<code>kubectl -n &lt;namespace&gt; describe pod &lt;pod&gt;</code> to distinguish image download
+progress from registry authorization errors or volume attachment failures.
+Check registry access from the guest network before retrying.</p>
 <p>Keep <code>/var/lib/cloudlab-talos</code>, the three NoCloud ISOs and the encrypted
 seed intact. Do not delete ownership files to force a second run.</p>
 <table>
@@ -879,7 +886,7 @@ seed intact. Do not delete ownership files to force a second run.</p>
 </tr>
 <tr>
 <td>443 or 30444 fails</td>
-<td>Check LAN DNS, client trust, Cilium announcement, certificate status and the DNS-01 challenge</td>
+<td>Check the pinned destination and WireGuard routes, client trust, Cilium announcement, certificate status and the DNS-01 challenge</td>
 </tr>
 <tr>
 <td>Tunnel public check fails</td>

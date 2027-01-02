@@ -497,10 +497,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#confirm-the-dns-answers" class="md-nav__link">
+  <a href="#verify-private-endpoints-without-local-dns" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Confirm the DNS answers
+        Verify private endpoints without local DNS
       
     </span>
   </a>
@@ -793,10 +793,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#confirm-the-dns-answers" class="md-nav__link">
+  <a href="#verify-private-endpoints-without-local-dns" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Confirm the DNS answers
+        Verify private endpoints without local DNS
       
     </span>
   </a>
@@ -891,10 +891,9 @@ client available. Set WAN authentication and any provider VLAN on the R28S.
 Use one DHCP server on the LAN. If the old router remains as an AP, disable
 its DHCP server and give it a different management address.</p>
 <p>Set the R28S LAN to 192.168.2.1/24 and advertise it as gateway and DNS.
-Run <code>make router</code> locally. It prints dnsmasq directives without contacting the
-router. Use the firmware's DHCP and local DNS UI or merge the directives
-into its supported configuration. Replace overlapping pools. Avoid adding a
-second range to a firmware-generated DHCP configuration.</p>
+Check the existing reservations below before creating the VMs. Keep the
+host, node and Traefik addresses outside the dynamic pool. Rebuilding PVE
+does not require changing R28S when these mappings already match.</p>
 <table>
 <thead>
 <tr>
@@ -947,22 +946,20 @@ second range to a firmware-generated DHCP configuration.</p>
 before they appear online. Leave .200 free of static hosts and DHCP leases.
 Check that the firmware permits reservations outside its dynamic pool.
 If it does not, configure explicit exclusions and reservations in its supported UI.</p>
-<h2 id="confirm-the-dns-answers">Confirm the DNS answers</h2>
-<p>Renew the workstation lease. Check the resolver used by the client, including
-any VPN, DNS filtering or browser overrides. Run this on the workstation.</p>
-<pre><code class="language-sh">python3 - &lt;&lt;'PY'
-import socket
-for name in (&quot;draw&quot;, &quot;speedtest&quot;, &quot;ntfy&quot;, &quot;dex&quot;, &quot;auth&quot;):
-    host = name + &quot;.lab.fullstackjam.com&quot;
-    ip = socket.gethostbyname(host)
-    print(host, ip)
-    assert ip == (&quot;192.168.2.100&quot; if name == &quot;auth&quot; else &quot;192.168.2.200&quot;)
-PY
+<h2 id="verify-private-endpoints-without-local-dns">Verify private endpoints without local DNS</h2>
+<p>Keep the three reservations above. Reusing the same MACs after reinstalling
+PVE preserves the leases even when the VM IDs change. Never start both
+sets of VMs on the same LAN with identical MACs.</p>
+<p>The workstation needs a route to the LAN through a local link or WireGuard.
+The smoke tests use curl with per-request address overrides. They preserve
+the HTTP host, TLS server name and certificate verification. After provisioning,
+test the two destinations directly from the workstation.</p>
+<pre><code class="language-sh">curl --noproxy '*' --resolve draw.lab.fullstackjam.com:443:192.168.2.200 -fsS https://draw.lab.fullstackjam.com/ -o /dev/null
+curl --noproxy '*' --resolve auth.lab.fullstackjam.com:30444:192.168.2.100 -fsS https://auth.lab.fullstackjam.com:30444/status
 </code></pre>
-<p>These answers should exist before the VMs start. HTTPS will work only after
-the applications, L2 announcements and certificates are ready. Kanidm uses
-port 30444 on .100. All other listed names use 443 on .200. Keep DNS-01
-challenges publicly resolvable. No WAN port forwards are required.</p>
+<p>These overrides apply only to the command. Browser links and interactive
+SSO still require reachable issuer hostnames. Preserve public DNS-01
+validation and ordinary upstream DNS for downloads.</p>
 <h2 id="install-pve">Install PVE</h2>
 <ul>
 <li>Enable CPU virtualization and power restoration after AC loss in firmware.

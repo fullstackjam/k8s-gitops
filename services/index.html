@@ -655,6 +655,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#capacity-before-a-rebuild" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Capacity before a rebuild
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -808,6 +819,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#capacity-before-a-rebuild" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Capacity before a rebuild
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -830,10 +852,14 @@
 
 <h1 id="services-and-owners">Services and owners</h1>
 <h2 id="lan-acceptance">LAN acceptance</h2>
+<p>Run <code>make verify</code> for the <a href="../network/#verify-private-endpoints-without-local-dns">address-pinned HTTPS checks</a>.
+The hostnames below identify TLS routes. Opening them in a browser requires
+client-side name resolution, including both redirects for interactive SSO.
+Keep Grafana local login available.</p>
 <table>
 <thead>
 <tr>
-<th>Browser address</th>
+<th>HTTPS route</th>
 <th>Expected behavior</th>
 </tr>
 </thead>
@@ -947,6 +973,50 @@ Talos identity and etcd snapshots off-host. Maintain one control plane at a
 time. All replicas share physical power and storage. Check quorum and
 Longhorn volume health between reboots. Single-replica workloads may stop
 while their guest is offline.</p>
+<h2 id="capacity-before-a-rebuild">Capacity before a rebuild</h2>
+<p>The three guests have 12 virtual CPUs and 24 GiB of RAM in total. The nine
+single-replica Deployments and StatefulSets under <code>kubernetes/apps</code> request
+430m CPU and 1008 MiB of memory for their regular containers.</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th style="text-align: right;">CPU request</th>
+<th style="text-align: right;">Memory request</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Health Auto Export and MongoDB</td>
+<td style="text-align: right;">150m</td>
+<td style="text-align: right;">512 MiB</td>
+</tr>
+<tr>
+<td>n8n</td>
+<td style="text-align: right;">100m</td>
+<td style="text-align: right;">256 MiB</td>
+</tr>
+<tr>
+<td>Homepage, Whoami and Uptime Kuma</td>
+<td style="text-align: right;">150m</td>
+<td style="text-align: right;">192 MiB</td>
+</tr>
+<tr>
+<td>Excalidraw, Speedtest and Smoke</td>
+<td style="text-align: right;">30m</td>
+<td style="text-align: right;">48 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>These totals exclude Jobs, Talos, control-plane services, monitoring, storage
+and other platform components. Prometheus alone requests 512 MiB and has a
+2 GiB limit. Review node allocatable memory, peak usage during a backup and
+storage recovery before reducing requests. Longhorn defaults to one replica.
+A volume can remain unavailable while its only replica is offline. Verify
+the actual replica count and an independent backup before stopping a node,
+then confirm that the volume reattaches and the smoke marker survives. Check for Pending pods
+and OOM kills during a single-node restart. Single replicas can interrupt
+service during rescheduling even when spare capacity is available.</p>
 
 
 
